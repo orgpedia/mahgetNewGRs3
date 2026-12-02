@@ -1,0 +1,18 @@
+# data: the PDFs never in git, the rest made again (SPEC.md §3.2); import/infos/ is in git
+/import/pdfs/
+/import/crawl/
+/import/pdfs.txt
+/import/infos/**/.*
+/LFS/
+/logs/
+
+# local settings and secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
+.DS_Store

@@ -1,0 +1,406 @@
+# Every department's settings, by the crawler's code (mahgetNewGRs/depts.txt). copier renders each repo's
+# department.yml from its entry (spec.md §G2, decision 36): change a setting here, commit, and run
+# `make update_from_copier` in the department's repo. A repo whose code is not here cannot be made.
+#
+#   name_en       the department's name in English, as it calls itself (README, studio.yml, the status sheet)
+#   kind          department (left out) or trial (a pseudo department for a new task, §G10)
+#   form_option   the portal's option for the department in its search form (the crawler's)
+#   masthead      names: the masthead's department line, every name it has had, newest first, plain words (no
+#                 zero-width joiners: the GRs' text has none); null not decided, [] none
+#   max_pages     the flow reads the PDFs of at most this many pages; left out: 20
+#   cloud_vision_budget  dollars Cloud Vision may cost the department, in all: the pages IndicOCR is doubtful on,
+#                 the newest GRs first (mahdept ocr pick; orgpedia/doc specs/mahgrs.md §W16); left out: 0, none
+#   ocr           the pages read whole: indic (IndicOCR) or gcv (Cloud Vision, the departments read by it before
+#                 IndicOCR, their pages already paid for); left out: indic
+#   set_aside     rules: GRs of their own kind left out of the reports (reason, pattern); null not decided, [] none
+#   data          the pinned profile, registry and memory; left out: {profiles: mh_gr-1, registry: "empty",
+#                 memory: "empty"}. Quote the versions.
+#
+# The masthead names are the portal's department names of November 2026, without its notes "(२३ जून २०२६ पर्यंत)",
+# until 23 June 2026, or "(२४ जून २०२६ पासून)", from 24 June 2026 (it renamed departments then, mahgrs.md §W1): a
+# department renamed on June 24 needs its new name added first.
+
+#   portal_until  the portal marks the department "(Till 23-June-2026)": its GRs up to that day are under this code
+#   portal_from   the portal marks the department "(From 24-June-2026)", keeping its old code
+#   split_into    the department ended on 23 June 2026 and its work went to these departments (depts-new.yml)
+#   names_listed  every spelling of the department in the portal's listing table (its "Department Name" column);
+#                 a GR is filed by it (SPEC.md §5.2). Seen in mahgetGR's 48,448 rows, October 2020 to October 2026
+#   split_off     the department continues under its code, and parts of it became these departments (depts-new.yml)
+#
+# Aligned with the portal's department list of December 1, 2026 (old/mahGR.html.en.txt, old/mahGR.html.mr.txt).
+# The departments made on 24 June 2026 are in depts-new.yml, their codes ending in 2026.
+
+mahadmin:
+  name_en: General Administration Department
+  names_listed: ["General Administration Department", "General Administration Department (From 24-June-2026)", "General Administration Department (Since 24-June-2026)"]
+  form_option: "07"
+  portal_from: "2026-06-24"
+  split_off: [mahipr2026, mahprotocol2026]
+  masthead:
+    names: ["सामान्य प्रशासन विभाग"]
+  cloud_vision_budget: 1.0
+  set_aside:
+    rules: []
+
+mahagri:
+  name_en: Agriculture, Dairy Development, Animal Husbandry and Fisheries Department
+  names_listed: ["Agriculture, Dairy Development, Animal Husbandry and Fisheries Department"]
+  form_option: "01"
+  portal_until: "2026-06-23"
+  split_into: [mahagri2026, mahahdf2026]
+  masthead:
+    names: ["कृषी,पशुसंवर्धन, दुग्धव्यवसाय विकास व मत्स्यव्यवसाय विभाग"]
+  cloud_vision_budget: 1.0
+  set_aside:
+    rules: []
+
+mahbah:
+  name_en: Other Backward Bahujan Welfare Department
+  names_listed: ["Other Backward Bahujan Welfare Department"]
+  form_option: "34"
+  masthead:
+    names: ["इतर मागास बहुजन कल्याण विभाग"]
+  cloud_vision_budget: 0.75
+  set_aside:
+    rules: []
+
+mahcoop:
+  name_en: Co-operation, Textiles and Marketing Department
+  names_listed: ["Co-operation, Textiles and Marketing Department"]
+  form_option: "02"
+  portal_until: "2026-06-23"
+  split_into: [mahcoop2026, mahmkt2026, mahtex2026]
+  masthead:
+    names: ["सहकार, पणन व वस्त्रोद्योग विभाग"]
+  cloud_vision_budget: 0.75
+  set_aside:
+    rules: []
+
+mahdis:
+  name_en: Persons with Disabilities Welfare Department
+  names_listed: ["Persons with Disabilities Welfare Department"]
+  form_option: "35"
+  masthead:
+    names: ["दिव्यांग कल्याण विभाग"]
+  cloud_vision_budget: 0.75
+  set_aside:
+    rules: []
+
+mahedu:
+  name_en: School Education and Sports Department
+  names_listed: ["School Education and Sports Department"]
+  form_option: "21"
+  portal_until: "2026-06-23"
+  split_into: [mahedu2026, mahsports2026]
+  masthead:
+    names: ["शालेय शिक्षण व क्रीडा विभाग"]
+  cloud_vision_budget: 0.75
+  set_aside:
+    rules: []
+
+mahenv:
+  name_en: Environment Department
+  names_listed: ["Environment Department"]
+  form_option: "04"
+  portal_until: "2026-06-23"
+  masthead:
+    names: ["पर्यावरण विभाग"]
+  cloud_vision_budget: 0.75
+  set_aside:
+    rules: []
+
+mahfin:
+  name_en: Finance Department
+  names_listed: ["Finance Department"]
+  form_option: "05"
+  portal_until: "2026-06-23"
+  masthead:
+    names: ["वित्त विभाग"]
+  ocr: gcv
+  set_aside:
+    rules: 
+      - reason: lottery
+        pattern: '(?i)लॉटरी|लॉट्री|सोडत|lotter'
+  data: {profiles: mh_gr-1, registry: "2026-11-11b", memory: "2026-11-09"}
+
+mahfood:
+  name_en: Food, Civil Supplies and Consumer Protection Department
+  names_listed: ["Food, Civil Supplies and Consumer Protection Department"]
+  form_option: "06"
+  portal_until: "2026-06-23"
+  masthead:
+    names: ["अन्न, नागरी पुरवठा व ग्राहक संरक्षण विभाग"]
+  cloud_vision_budget: 0.75
+  set_aside:
+    rules: []
+
+mahhea:
+  name_en: Public Health Department
+  names_listed: ["Public Health Department"]
+  form_option: "17"
+  portal_until: "2026-06-23"
+  masthead:
+    names: ["सार्वजनिक आरोग्य विभाग"]
+  cloud_vision_budget: 1.0
+  set_aside:
+    rules: []
+
+mahhome:
+  name_en: Home Department
+  names_listed: ["Home Department", "Home Department (From 24-June-2026)", "Home Department (Since 24-June-2026)", "गृह विभाग"]
+  form_option: "29"
+  portal_from: "2026-06-24"
+  split_off: [mahtransport2026]
+  masthead:
+    names: ["गृह विभाग"]
+  cloud_vision_budget: 1.0
+  set_aside:
+    rules: []
+
+mahhouse:
+  name_en: Housing Department
+  names_listed: ["Housing Department"]
+  form_option: "09"
+  portal_until: "2026-06-23"
+  masthead:
+    names: ["गृहनिर्माण विभाग"]
+  cloud_vision_budget: 0.75
+  set_aside:
+    rules: []
+
+mahind:
+  name_en: Industries, Energy and Labour Department
+  names_listed: ["Industries, Energy and Labour Department"]
+  form_option: "10"
+  portal_until: "2026-06-23"
+  split_into: [mahind2026, mahenergy2026, mahlabour2026]
+  masthead:
+    names: ["उद्योग, उर्जा व कामगार विभाग"]
+  cloud_vision_budget: 0.75
+  set_aside:
+    rules: []
+
+mahit:
+  name_en: Electronics, Information Technology and Artificial Intelligence Department
+  names_listed: ["Electronics, Information Technology and Artificial Intelligence Department", "Information Technology Department"]
+  form_option: "11"
+  portal_until: "2026-06-23"
+  masthead:
+    names: ["इलेक्ट्रॉनिक्स, माहिती तंत्रज्ञान व कृत्रिम बुद्धिमत्ता विभाग"]
+  cloud_vision_budget: 0.75
+  set_aside:
+    rules: []
+
+mahlaw:
+  name_en: Law and Judiciary Department
+  names_listed: ["Law and Judiciary Department"]
+  form_option: "12"
+  portal_until: "2026-06-23"
+  masthead:
+    names: ["विधी व न्याय विभाग"]
+  cloud_vision_budget: 0.75
+  set_aside:
+    rules: []
+
+mahmar:
+  name_en: Marathi Language Department
+  names_listed: ["Marathi Language Department"]
+  form_option: "33"
+  portal_until: "2026-06-23"
+  masthead:
+    names: ["मराठी भाषा विभाग"]
+  cloud_vision_budget: 0.75
+  set_aside:
+    rules: []
+
+mahmed:
+  name_en: Medical Education and Drugs Department
+  names_listed: ["Medical Education and Drugs Department"]
+  form_option: "13"
+  portal_until: "2026-06-23"
+  split_into: [mahmed2026, mahfda2026]
+  masthead:
+    names: ["वैद्यकीय शिक्षण व औषधी द्रव्ये विभाग"]
+  cloud_vision_budget: 0.75
+  set_aside:
+    rules: []
+
+mahmin:
+  name_en: Minorities Development Department
+  names_listed: ["Minorities Development Department"]
+  form_option: "14"
+  portal_until: "2026-06-23"
+  masthead:
+    names: ["अल्पसंख्याक विकास विभाग"]
+  cloud_vision_budget: 0.75
+  set_aside:
+    rules: []
+
+mahpar:
+  name_en: Parliamentary Affairs Department
+  names_listed: ["Parliamentary Affairs Department"]
+  form_option: "15"
+  portal_until: "2026-06-23"
+  masthead:
+    names: ["संसदीय कार्य विभाग"]
+  ocr: gcv
+  set_aside:
+    rules: []
+
+mahplan:
+  name_en: Planning Department
+  names_listed: ["Planning Department"]
+  form_option: "16"
+  portal_until: "2026-06-23"
+  masthead:
+    names: ["नियोजन विभाग"]
+  cloud_vision_budget: 0.75
+  set_aside:
+    rules: []
+
+mahpwd:
+  name_en: Public Works Department
+  names_listed: ["Public Works Department"]
+  form_option: "18"
+  portal_until: "2026-06-23"
+  masthead:
+    names: ["सार्वजनिक बांधकाम विभाग"]
+  max_pages: 25
+  ocr: gcv
+  set_aside:
+    rules: []
+  data: {profiles: mh_gr-1, registry: "2026-11-17", memory: "2026-11-17"}
+
+mahrev:
+  name_en: Revenue and Forest Department
+  names_listed: ["Revenue and Forest Department", "महसूल व वन विभाग"]
+  form_option: "19"
+  portal_until: "2026-06-23"
+  split_into: [mahrev2026, mahforest2026, mahrelief2026]
+  masthead:
+    names: ["महसूल व वन विभाग"]
+  cloud_vision_budget: 1.0
+  set_aside:
+    rules: []
+
+mahrural:
+  name_en: Rural Development Department
+  names_listed: ["Rural Development Department"]
+  form_option: "20"
+  portal_until: "2026-06-23"
+  masthead:
+    names: ["ग्राम विकास विभाग"]
+  cloud_vision_budget: 1.0
+  set_aside:
+    rules: []
+
+mahsanit:
+  name_en: Water Supply and Sanitation Department
+  names_listed: ["Water Supply and Sanitation Department", "पाणीपुरवठा व स्वच्छता विभाग"]
+  form_option: "28"
+  portal_until: "2026-06-23"
+  masthead:
+    names: ["पाणीपुरवठा व स्वच्छता विभाग"]
+  cloud_vision_budget: 1.0
+  set_aside:
+    rules: []
+
+mahskill:
+  name_en: Skill Development and Entrepreneurship Department
+  names_listed: ["Skill Development and Entrepreneurship Department"]
+  form_option: "03"
+  portal_until: "2026-06-23"
+  masthead:
+    names: ["कौशल्य विकास व उदयोजकता विभाग"]
+  cloud_vision_budget: 0.75
+  set_aside:
+    rules: []
+
+mahsoc:
+  name_en: Social Justice and Special Assistance Department
+  names_listed: ["Social Justice and Special Assistance Department"]
+  form_option: "22"
+  portal_until: "2026-06-23"
+  masthead:
+    names: ["सामाजिक न्याय व विशेष सहाय्य विभाग"]
+  cloud_vision_budget: 0.75
+  set_aside:
+    rules: []
+
+mahsoil:
+  name_en: Water Conservation Department
+  names_listed: ["Soil & Water Conservation Department", "Soil and Water Conservation Department (From 24-June-2026)", "Soil and Water Conservation Department (Since 24-June-2026)"]
+  form_option: "26"
+  portal_until: "2026-06-23"
+  masthead:
+    names: ["जलसंधारण विभाग", "मृद व जलसंधारण विभाग"]
+  cloud_vision_budget: 0.75
+  set_aside:
+    rules: []
+
+mahtech:
+  name_en: Higher and Technical Education Department
+  names_listed: ["Higher and Technical Education Department"]
+  form_option: "08"
+  portal_until: "2026-06-23"
+  masthead:
+    names: ["उच्च व तंत्र शिक्षण विभाग"]
+  cloud_vision_budget: 1.0
+  set_aside:
+    rules: []
+
+mahtour:
+  name_en: Tourism and Cultural Affairs Department
+  names_listed: ["Tourism and Cultural Affairs Department"]
+  form_option: "23"
+  portal_until: "2026-06-23"
+  split_into: [mahtour2026, mahcult2026]
+  masthead:
+    names: ["पर्यटन व सांस्कृतिक कार्य विभाग"]
+  cloud_vision_budget: 0.75
+  set_aside:
+    rules: []
+
+mahtrib:
+  name_en: Tribal Development Department
+  names_listed: ["Tribal Development Department"]
+  form_option: "24"
+  portal_until: "2026-06-23"
+  masthead:
+    names: ["आदिवासी विकास विभाग"]
+  cloud_vision_budget: 1.0
+  set_aside:
+    rules: []
+
+mahurb:
+  name_en: Urban Development Department
+  names_listed: ["Urban Development Department"]
+  form_option: "25"
+  portal_until: "2026-06-23"
+  masthead:
+    names: ["नगर विकास विभाग"]
+  cloud_vision_budget: 1.0
+  set_aside:
+    rules: []
+
+mahwater:
+  name_en: Water Resources Department
+  names_listed: ["Water Resources Department"]
+  form_option: "27"
+  portal_until: "2026-06-23"
+  masthead:
+    names: ["जलसंपदा विभाग"]  # the portal: 27 = जलसंपदा विभाग (was जलसंधारण विभाग here, mahsoil's name)
+  cloud_vision_budget: 1.0
+  set_aside:
+    rules: []
+
+mahwom:
+  name_en: Women and Child Development Department
+  names_listed: ["Women and Child Development Department"]
+  form_option: "30"
+  portal_until: "2026-06-23"
+  masthead:
+    names: ["महिला व बाल विकास विभाग"]
+  cloud_vision_budget: 0.75
+  set_aside:
+    rules: []

@@ -1,0 +1,249 @@
+# The departments the portal lists "(From 24-June-2026)" under new codes (old/mahGR.html.en.txt, old/mahGR.html.mr.txt,
+# December 1, 2026). Each was made out of a department in depts.yml (split_from), which either ended on 23 June 2026
+# (its split_into) or continues under its own code (its split_off). Codes end in 2026.
+#
+# Fields as in depts.yml, and:
+#   portal_from   the day the portal lists the department from
+#   split_from    the department in depts.yml it was made out of
+#
+# masthead names are the portal's Marathi names without its note "(२४ जून २०२६ पासून)" and without zero-width joiners;
+# the GRs' mastheads are not seen yet (the crawl ends on February 5, 2026): to check on their first GRs.
+# Left out until a person decides: cloud_vision_budget (0), ocr (indic), max_pages (20), data (defaults); set_aside null.
+
+# --- from mahagri (Agriculture, Dairy Development, Animal Husbandry and Fisheries), ended 23 June 2026
+
+mahagri2026:
+  name_en: Agriculture Department
+  names_listed: ["Agriculture Department", "Agriculture Department (Since 24-June-2026)"]
+  form_option: "46"
+  portal_from: "2026-06-24"
+  split_from: mahagri
+  masthead:
+    names: ["कृषी विभाग"]
+  set_aside:
+    rules: null
+
+mahahdf2026:
+  name_en: Animal Husbandry, Dairy Development and Fisheries Department
+  names_listed: ["Animal Husbandry, Dairy Development & Fisheries Department", "Animal Husbandry, Dairy Development & Fisheries Department (Since 24-June-2026)"]
+  form_option: "45"
+  portal_from: "2026-06-24"
+  split_from: mahagri
+  masthead:
+    names: ["पशुसंवर्धन, दुग्धव्यवसाय विकास व मत्स्यव्यवसाय विभाग"]
+  set_aside:
+    rules: null
+
+# --- from mahcoop (Co-operation, Textiles and Marketing), ended 23 June 2026
+
+mahcoop2026:
+  name_en: Co-operation Department
+  names_listed: ["Co-operation Department"]
+  form_option: "47"
+  portal_from: "2026-06-24"
+  split_from: mahcoop
+  masthead:
+    names: ["सहकार विभाग"]
+  set_aside:
+    rules: null
+
+mahmkt2026:
+  name_en: Marketing Department
+  names_listed: ["Marketing Department", "Marketing Department (Since 24-June-2026)"]
+  form_option: "36"  # to check: the English list has 36 Marketing, the Marathi list 36 वस्त्रोद्योग (Textiles), 56 पणन
+  portal_from: "2026-06-24"
+  split_from: mahcoop
+  masthead:
+    names: ["पणन विभाग"]
+  set_aside:
+    rules: null
+
+mahtex2026:
+  name_en: Textiles Department
+  names_listed: ["Textiles Department"]
+  form_option: "56"  # to check: see mahmkt2026
+  portal_from: "2026-06-24"
+  split_from: mahcoop
+  masthead:
+    names: ["वस्त्रोद्योग विभाग"]
+  set_aside:
+    rules: null
+
+# --- from mahind (Industries, Energy and Labour), ended 23 June 2026
+
+mahind2026:
+  name_en: Industries and Mining Department
+  names_listed: ["Industries and Mining Department"]
+  form_option: "52"
+  portal_from: "2026-06-24"
+  split_from: mahind
+  masthead:
+    names: ["उद्योग व खनिकर्म विभाग"]
+  set_aside:
+    rules: null
+
+mahenergy2026:
+  name_en: Energy Department
+  names_listed: ["Energy Department"]
+  form_option: "53"
+  portal_from: "2026-06-24"
+  split_from: mahind
+  masthead:
+    names: ["ऊर्जा विभाग"]
+  set_aside:
+    rules: null
+
+mahlabour2026:
+  name_en: Labour Department
+  names_listed: ["Labour Department", "Labour Department (Since 24-June-2026)"]
+  form_option: "54"
+  portal_from: "2026-06-24"
+  split_from: mahind
+  masthead:
+    names: ["कामगार विभाग"]
+  set_aside:
+    rules: null
+
+# --- from mahmed (Medical Education and Drugs), ended 23 June 2026
+
+mahmed2026:
+  name_en: Medical Education Department
+  names_listed: ["Medical Education Department"]
+  form_option: "51"
+  portal_from: "2026-06-24"
+  split_from: mahmed
+  masthead:
+    names: ["वैद्यकीय शिक्षण विभाग"]
+  set_aside:
+    rules: null
+
+mahfda2026:
+  name_en: Food and Drug Administration Department
+  names_listed: ["Food and Drug Administration Department"]
+  form_option: "55"
+  portal_from: "2026-06-24"
+  split_from: mahmed
+  masthead:
+    names: ["अन्न व औषध प्रशासन विभाग"]  # the portal: "अन्न व औषध प्रशासन", no विभाग
+  set_aside:
+    rules: null
+
+# --- from mahrev (Revenue and Forest), ended 23 June 2026
+
+mahrev2026:
+  name_en: Revenue Department
+  names_listed: ["Revenue Department"]
+  form_option: "48"
+  portal_from: "2026-06-24"
+  split_from: mahrev
+  masthead:
+    names: ["महसूल विभाग"]  # the portal: "महसूल विभाग(भूसंपादन सह)विभाग", Revenue with Land Acquisition
+  set_aside:
+    rules: null
+
+mahforest2026:
+  name_en: Forest Department
+  names_listed: ["Forest Department"]
+  form_option: "40"
+  portal_from: "2026-06-24"
+  split_from: mahrev
+  masthead:
+    names: ["वन विभाग"]
+  set_aside:
+    rules: null
+
+mahrelief2026:
+  name_en: Relief and Rehabilitation Department
+  names_listed: ["Relief and Rehabilitation Department", "Relief and Rehabilitation Department(Since 24-June-2026)"]
+  form_option: "41"
+  portal_from: "2026-06-24"
+  split_from: mahrev  # by its name: Relief and Rehabilitation was a part of Revenue and Forest
+  masthead:
+    names: ["मदत व पुनर्वसन विभाग"]
+  set_aside:
+    rules: null
+
+# --- from mahedu (School Education and Sports), ended 23 June 2026
+
+mahedu2026:
+  name_en: School Education Department
+  names_listed: ["School Education Department", "School Education Department (Since 24-June-2026)"]
+  form_option: "49"
+  portal_from: "2026-06-24"
+  split_from: mahedu
+  masthead:
+    names: ["शालेय शिक्षण विभाग"]
+  set_aside:
+    rules: null
+
+mahsports2026:
+  name_en: Sports Department
+  names_listed: ["Sports Department", "Sports Department (Since 24-June-2026)"]
+  form_option: "42"
+  portal_from: "2026-06-24"
+  split_from: mahedu
+  masthead:
+    names: ["क्रीडा विभाग"]
+  set_aside:
+    rules: null
+
+# --- from mahtour (Tourism and Cultural Affairs), ended 23 June 2026
+
+mahtour2026:
+  name_en: Tourism Department
+  names_listed: ["Tourism Department", "Tourism Department (Since 24-June-2026)"]
+  form_option: "50"
+  portal_from: "2026-06-24"
+  split_from: mahtour
+  masthead:
+    names: ["पर्यटन विभाग"]
+  set_aside:
+    rules: null
+
+mahcult2026:
+  name_en: Cultural Affairs Department
+  names_listed: ["Cultural Affairs Department", "Cultural Affairs Department (Since 24-June-2026)"]
+  form_option: "43"
+  portal_from: "2026-06-24"
+  split_from: mahtour
+  masthead:
+    names: ["सांस्कृतिक कार्य विभाग"]
+  set_aside:
+    rules: null
+
+# --- from mahadmin (General Administration), which continues under "07"
+
+mahipr2026:
+  name_en: Information and Public Relations Department
+  names_listed: ["Information and Public Relations Department"]
+  form_option: "38"
+  portal_from: "2026-06-24"
+  split_from: mahadmin  # by its name: Information and Public Relations was a part of General Administration
+  masthead:
+    names: ["माहिती व जनसंपर्क विभाग"]
+  set_aside:
+    rules: null
+
+mahprotocol2026:
+  name_en: Protocol Department
+  names_listed: ["Protocol Department"]
+  form_option: "37"
+  portal_from: "2026-06-24"
+  split_from: mahadmin  # by its name: Protocol was a part of General Administration
+  masthead:
+    names: ["राजशिष्टाचार विभाग"]
+  set_aside:
+    rules: null
+
+# --- from mahhome (Home), which continues under "29"
+
+mahtransport2026:
+  name_en: Transport Department
+  names_listed: ["Transport Department", "Transport Department (Since 24-June-2026)"]
+  form_option: "39"
+  portal_from: "2026-06-24"
+  split_from: mahhome  # by its name: Transport was a part of Home
+  masthead:
+    names: ["परिवहन विभाग"]
+  set_aside:
+    rules: null

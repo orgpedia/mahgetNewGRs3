@@ -1,0 +1,67 @@
+"""The departments (config/depts.yml, config/depts-new.yml), keyed by our code.
+
+The portal's dropdown is read by its option code, never its text (SPEC.md §5.1); the listing table names a
+department in many spellings, each listed in its entry's ``names_listed`` (SPEC.md §5.2). A name on two
+departments is never guessed.
+"""
+
+from __future__ import annotations
+
+import html
+import re
+import unicodedata
+from pathlib import Path
+
+import yaml
+
+DEPTS_FILES = ("depts.yml", "depts-new.yml")
+_ZERO_WIDTH = dict.fromkeys(map(ord, "​‌‍⁠﻿"))
+
+
+def normalize_name(name: str | None) -> str:
+    text = html.unescape(name or "")
+    text = unicodedata.normalize("NFC", text).translate(_ZERO_WIDTH)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _name_key(name: str | None) -> str:
+    return normalize_name(name).casefold()
+
+
+class DeptsError(Exception):
+    pass
+
+
+class Depts:
+    def __init__(self, config_dir: str | Path = "config"):
+        self.entries: dict[str, dict] = {}
+        for file_name in DEPTS_FILES:
+            data = yaml.safe_load((Path(config_dir) / file_name).read_text(encoding="utf-8")) or {}
+            for code, entry in data.items():
+                if code in self.entries:
+                    raise DeptsError(f"{code} in two depts files")
+                self.entries[code] = entry
+        self.by_option: dict[str, str] = {}
+        self._names: dict[str, set[str]] = {}
+        for code, entry in self.entries.items():
+            option = str(entry.get("form_option", ""))
+            if option in self.by_option:
+                raise DeptsError(f"form_option {option} on {self.by_option[option]} and {code}")
+            self.by_option[option] = code
+            for name in [entry.get("name_en", ""), *entry.get("names_listed", [])]:
+                if name:
+                    self._names.setdefault(_name_key(name), set()).add(code)
+
+    def codes(self) -> list[str]:
+        return sorted(self.entries)
+
+    def code_for_option(self, option: str) -> str | None:
+        return self.by_option.get(str(option))
+
+    def candidates(self, listed_name: str | None) -> list[str]:
+        return sorted(self._names.get(_name_key(listed_name), ()))
+
+    def code_for_name(self, listed_name: str | None) -> str | None:
+        """Our code for a name as the listing shows it; None if no department or more than one has it."""
+        codes = self.candidates(listed_name)
+        return codes[0] if len(codes) == 1 else None

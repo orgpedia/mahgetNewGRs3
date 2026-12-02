@@ -1,0 +1,67 @@
+"""``mahgetGRs <program> [options]``: one subcommand a program (SPEC.md §4)."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+from mahgetGRs.lib.depts import Depts
+
+
+def _print_counts(title: str, counts) -> None:
+    print(title)
+    for key, value in sorted(counts.items()):
+        print(f"  {key}: {value}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="mahgetGRs", description=__doc__)
+    parser.add_argument("--config", default="config", help="the folder of depts.yml and depts-new.yml")
+    parser.add_argument("--infos", default="import/infos", help="the infos' root")
+    parser.add_argument("--pdfs", default="import/pdfs", help="the downloaded PDFs' root")
+    sub = parser.add_subparsers(dest="program", required=True)
+
+    p = sub.add_parser("old_infos", help="mahgetNewGRs's infos → the six kinds (once)")
+    p.add_argument("--old-repo", required=True, type=Path)
+    p.add_argument("--force", action="store_true", help="write over infos already there")
+
+    p = sub.add_parser("old_mahgetgr", help="mahgetGR's listing, Wayback and archive.org records (once)")
+    p.add_argument("--mahgetgr", required=True, type=Path)
+
+    p = sub.add_parser("old_mah2024", help="the PDFs mah2024 has and we lack (run again as it grows)")
+    p.add_argument("--mah2024", required=True, type=Path)
+    p.add_argument("--budget", type=float, default=0, help="seconds; stop starting copies after them (0: no limit)")
+
+    p = sub.add_parser("check", help="the infos checked; a report of where the PDFs are")
+    p.add_argument("--since", default="2025-06-01")
+    p.add_argument("--report", type=Path, help="write the report here (default logs/check-<time>.md)")
+
+    args = parser.parse_args(argv)
+    depts = Depts(args.config)
+    infos, pdfs = Path(args.infos), Path(args.pdfs)
+
+    if args.program == "old_infos":
+        from mahgetGRs.onetime import import_old_infos
+        _print_counts("old_infos", import_old_infos.run(args.old_repo, infos, depts, force=args.force))
+    elif args.program == "old_mahgetgr":
+        from mahgetGRs.onetime import import_mahgetgr
+        _print_counts("old_mahgetgr", import_mahgetgr.run(args.mahgetgr, infos, depts))
+    elif args.program == "old_mah2024":
+        from mahgetGRs.onetime import import_mah2024
+        _print_counts("old_mah2024", import_mah2024.run(args.mah2024, infos, pdfs, args.budget))
+    elif args.program == "check":
+        from mahgetGRs import check
+        problems, report = check.run(infos, pdfs, depts, args.since)
+        path = args.report or Path("logs") / f"check-{datetime.now(timezone.utc):%Y-%m-%dT%H%M}.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(report + "\n", encoding="utf-8")
+        print(report)
+        print(f"\nreport: {path}")
+        return 1 if problems else 0
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
