@@ -56,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
         _print_counts("old_mah2024", import_mah2024.run(args.mah2024, infos, pdfs, args.budget))
     elif args.program == "hfinfo":
         from mahgetGRs import hfinfo
-        _print_counts("hfinfo", hfinfo.run(args.lfs, infos))
+        _print_counts("hfinfo", hfinfo.run(args.lfs, infos, pdfs))
     elif args.program == "check":
         from mahgetGRs import check
         problems, report = check.run(infos, pdfs, depts, args.since)

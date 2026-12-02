@@ -17,11 +17,13 @@ def test_files_lists_are_the_truth(tmp_path):
     _record(store, "222", "mahfin", "2026", "success", "pdfs/mahfin/2026-01.zip")  # listed elsewhere: path set right
     _record(store, "333", "mahfin", "2026", "success", "pdfs/mahfin/2026-03.zip")  # in no list: not on HF
     _record(store, "444", "unknown", "2025", "success", "pdfs/unknown/2025-05/444.pdf")  # loose: left
+    _record(store, "555", "mahfin", "2023", "success", "pdfs/mahfin/2023-03.zip")  # in no list, PDF not here
+    dl = store.get("downloadinfos", "555"); dl["status"] = "success"; store.put("downloadinfos", dl)
     store.save()
     (lfs / "pdfs" / "mahfin").mkdir(parents=True)
     (lfs / "pdfs" / "mahfin" / "mahfin_files.txt").write_text("2026-03/111.pdf\n2026-03/222.pdf\n2026-03/999.pdf\n")
 
-    counts = hfinfo.run(lfs, infos)
+    counts = hfinfo.run(lfs, infos, tmp_path / "pdfs")
 
     after = InfoStore(infos).load()
     assert after.get("hfinfos", "111")["status"] == "success"
@@ -32,3 +34,4 @@ def test_files_lists_are_the_truth(tmp_path):
     assert after.get("hfinfos", "333")["status"] == "not_attempted"
     assert after.get("hfinfos", "444")["status"] == "success"
     assert counts["listed, not in the infos"] == 1
+    assert after.get("downloadinfos", "555")["status"] == "not_attempted"

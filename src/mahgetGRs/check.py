@@ -67,7 +67,7 @@ def run(infos_root: Path, pdfs_root: Path, depts: Depts, since: str) -> tuple[li
         by_dept[store.where[key][0]].update(row)
         by_month[partition_month(url["gr_date"])].update(row)
         if place == "missing":
-            missing_sources["archive.org" if row["on_archive"] else "Wayback" if row["on_wayback"] else "the portal"] += 1
+            missing_sources["on archive.org" if row["on_archive"] else "on Wayback only" if row["on_wayback"] else "on neither"] += 1
 
     lines = [f"# Check: GRs dated from {since}", ""]
     lines += ["## Problems", ""] + ([f"* {p}" for p in problems] or ["None."]) + [""]
@@ -76,7 +76,8 @@ def run(infos_root: Path, pdfs_root: Path, depts: Depts, since: str) -> tuple[li
         total.update(c)
     lines += ["## Where the PDFs are", "",
               f"{total['listed']} GRs: {total['on_hf']} on HuggingFace, {total['here']} downloaded here, "
-              f"{total['missing']} missing ({', '.join(f'{n} from {s}' for s, n in missing_sources.most_common()) or 'none'}).", ""]
+              f"{total['missing']} missing, to download from the GR site (copies exist elsewhere: "
+              f"{', '.join(f'{s} {n}' for s, n in missing_sources.most_common()) or 'none'}).", ""]
     for title, table in (("By department", by_dept), ("By month", by_month)):
         lines += [f"## {title}", "", "| | " + " | ".join(COLUMNS) + " |", "|---|" + "---:|" * len(COLUMNS)]
         for name in sorted(table):

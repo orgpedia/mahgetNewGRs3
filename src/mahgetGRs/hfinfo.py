@@ -13,9 +13,9 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from mahgetGRs.lib.infos import UNKNOWN, InfoStore, now_utc
+from mahgetGRs.lib.infos import UNKNOWN, InfoStore, now_utc, partition_month
 
-LINE_RE = re.compile(r"^(\d{4}-\d{2}|unknown)/(\d+)\.pdf$")
+LINE_RE = re.compile(r"^(\d{4}-\d{2}|unknown)/([^/]+)\.pdf$")  # a few 2012 codes are not digits (rkvy, GR_19.11)
 
 
 def read_files_lists(lfs_root: Path) -> tuple[dict[str, tuple[str, str]], Counter]:
@@ -41,7 +41,7 @@ def read_files_lists(lfs_root: Path) -> tuple[dict[str, tuple[str, str]], Counte
     return found, counts
 
 
-def run(lfs_root: Path, infos_root: Path) -> Counter:
+def run(lfs_root: Path, infos_root: Path, pdfs_root: Path | None = None) -> Counter:
     listed, counts = read_files_lists(lfs_root)
     if not counts["files lists"]:
         raise SystemExit(f"no files lists under {lfs_root}/pdfs/: run `make pull` first")
@@ -53,16 +53,15 @@ def run(lfs_root: Path, infos_root: Path) -> Counter:
             counts["listed, not in the infos"] += 1
             continue
         path, member = f"pdfs/{dept}/{month}.zip", f"{key}.pdf"
-        if hf["status"] != "success":
-            counts["on HuggingFace: newly known"] += 1
-        elif hf.get("path") != path:
-            counts["on HuggingFace: path set right"] += 1
-        else:
-            counts["on HuggingFace: as recorded"] += 1
         if dept != store.where[key][0]:
             counts["in another department's zip"] += 1
-        hf.update(status="success", path=path, member=member, error="", checked_at_utc=ts, updated_at_utc=ts)
-        store.put("hfinfos", hf)
+        if hf["status"] == "success" and hf.get("path") == path and hf.get("member") == member:
+            counts["on HuggingFace: as recorded"] += 1
+        else:
+            counts["on HuggingFace: newly known" if hf["status"] != "success" else "on HuggingFace: path set right"] += 1
+            hf.update(status="success", path=path, member=member, error="", checked_at_utc=ts, updated_at_utc=ts)
+            hf.pop("note", None)
+            store.put("hfinfos", hf)
         dl = store.get("downloadinfos", key)
         if dl["status"] != "success":
             dl.update(status="success", error="", note="set from hf: the PDF is on HuggingFace", updated_at_utc=ts)
@@ -76,5 +75,15 @@ def run(lfs_root: Path, infos_root: Path) -> Counter:
             hf.update(status="not_attempted", path=None, member=None, checked_at_utc=ts, updated_at_utc=ts,
                       note="not in the dataset's files lists")
             store.put("hfinfos", hf)
+        if hf["status"] != "success":
+            dl = store.get("downloadinfos", key)
+            url = store.get("urlinfos", key)
+            here = pdfs_root is not None and (pdfs_root / url["department_code"] / partition_month(url["gr_date"])
+                                              / f"{key}.pdf").exists()
+            if dl["status"] == "success" and not here:
+                counts["downloaded, not on HuggingFace, not here: set to not_attempted"] += 1
+                dl.update(status="not_attempted", error="", updated_at_utc=ts,
+                          note="neither on HuggingFace nor here: to download again")
+                store.put("downloadinfos", dl)
     counts["files written"] = store.save()
     return counts
