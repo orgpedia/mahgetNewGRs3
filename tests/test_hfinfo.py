@@ -1,0 +1,34 @@
+from mahgetGRs import hfinfo
+from mahgetGRs.lib.infos import InfoStore, new_status_row
+
+
+def _record(store, key, dept, year, hf_status, path=None):
+    store.put("urlinfos", {"record_key": key, "department_code": dept, "gr_date": f"{year}-03-01"}, dept, year)
+    hf = new_status_row(key, hf_status)
+    hf["path"] = path
+    store.put("hfinfos", hf)
+    store.put("downloadinfos", new_status_row(key, "not_attempted"))
+
+
+def test_files_lists_are_the_truth(tmp_path):
+    infos, lfs = tmp_path / "infos", tmp_path / "lfs"
+    store = InfoStore(infos)
+    _record(store, "111", "mahfin", "2026", "not_attempted")                 # listed: now on HF
+    _record(store, "222", "mahfin", "2026", "success", "pdfs/mahfin/2026-01.zip")  # listed elsewhere: path set right
+    _record(store, "333", "mahfin", "2026", "success", "pdfs/mahfin/2026-03.zip")  # in no list: not on HF
+    _record(store, "444", "unknown", "2025", "success", "pdfs/unknown/2025-05/444.pdf")  # loose: left
+    store.save()
+    (lfs / "pdfs" / "mahfin").mkdir(parents=True)
+    (lfs / "pdfs" / "mahfin" / "mahfin_files.txt").write_text("2026-03/111.pdf\n2026-03/222.pdf\n2026-03/999.pdf\n")
+
+    counts = hfinfo.run(lfs, infos)
+
+    after = InfoStore(infos).load()
+    assert after.get("hfinfos", "111")["status"] == "success"
+    assert after.get("hfinfos", "111")["path"] == "pdfs/mahfin/2026-03.zip"
+    assert after.get("hfinfos", "111")["member"] == "111.pdf"
+    assert after.get("downloadinfos", "111")["status"] == "success"
+    assert after.get("hfinfos", "222")["path"] == "pdfs/mahfin/2026-03.zip"
+    assert after.get("hfinfos", "333")["status"] == "not_attempted"
+    assert after.get("hfinfos", "444")["status"] == "success"
+    assert counts["listed, not in the infos"] == 1

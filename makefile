@@ -7,8 +7,10 @@ MAH2024 ?= ../mah2024
 SINCE ?= 2025-06-01
 
 RUN := uv run mahgetGRs
+DATASET := Orgpedia/mahGRs
+LFS := LFS/mahGRs
 
-.PHONY: help install test old_infos old_mahgetgr old_mah2024 stage0 check
+.PHONY: help install test old_infos old_mahgetgr old_mah2024 stage0 pull hfinfo check
 
 help:
 	@echo 'make install        uv sync'
@@ -17,6 +19,8 @@ help:
 	@echo 'make old_infos      mahgetNewGRs'"'"'s infos → import/infos/ (once; FORCE=1 to write over)'
 	@echo 'make old_mahgetgr   mahgetGR'"'"'s listing, Wayback and archive.org records (once)'
 	@echo 'make old_mah2024    the PDFs in mah2024 we lack → import/pdfs/ (again as mah2024 grows)'
+	@echo 'make pull           the files lists from HuggingFace (no zips), then hfinfo'
+	@echo 'make hfinfo         hfinfos from the files lists in LFS/'
 	@echo 'make check          the infos checked; report in logs/ (SINCE=2025-06-01)'
 
 install:
@@ -35,6 +39,13 @@ old_mah2024:
 	$(RUN) old_mah2024 --mah2024 $(MAH2024) $(if $(BUDGET),--budget $(BUDGET),)
 
 stage0: old_infos old_mahgetgr old_mah2024 check
+
+pull:
+	uv run hf download $(DATASET) --repo-type dataset --local-dir $(LFS) --include "pdfs/*/*_files.txt"
+	$(MAKE) hfinfo
+
+hfinfo:
+	$(RUN) hfinfo --lfs $(LFS)
 
 check:
 	$(RUN) check --since $(SINCE)

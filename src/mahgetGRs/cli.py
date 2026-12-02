@@ -34,6 +34,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--mah2024", required=True, type=Path)
     p.add_argument("--budget", type=float, default=0, help="seconds; stop starting copies after them (0: no limit)")
 
+    p = sub.add_parser("hfinfo", help="hfinfos from the dataset's files lists (after make pull)")
+    p.add_argument("--lfs", default="LFS/mahGRs", type=Path)
+
     p = sub.add_parser("check", help="the infos checked; a report of where the PDFs are")
     p.add_argument("--since", default="2025-06-01")
     p.add_argument("--report", type=Path, help="write the report here (default logs/check-<time>.md)")
@@ -51,6 +54,9 @@ def main(argv: list[str] | None = None) -> int:
     elif args.program == "old_mah2024":
         from mahgetGRs.onetime import import_mah2024
         _print_counts("old_mah2024", import_mah2024.run(args.mah2024, infos, pdfs, args.budget))
+    elif args.program == "hfinfo":
+        from mahgetGRs import hfinfo
+        _print_counts("hfinfo", hfinfo.run(args.lfs, infos))
     elif args.program == "check":
         from mahgetGRs import check
         problems, report = check.run(infos, pdfs, depts, args.since)
