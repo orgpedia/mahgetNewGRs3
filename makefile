@@ -10,7 +10,7 @@ RUN := uv run mahgetGRs
 DATASET := Orgpedia/mahGRs
 LFS := LFS/mahGRs
 
-.PHONY: help install test old_infos old_mahgetgr old_mah2024 stage0 pull hfinfo check
+.PHONY: help install test old_infos old_mahgetgr old_mah2024 stage0 pull hfinfo download check
 
 help:
 	@echo 'make install        uv sync'
@@ -21,6 +21,7 @@ help:
 	@echo 'make old_mah2024    the PDFs in mah2024 we lack → import/pdfs/ (again as mah2024 grows)'
 	@echo 'make pull           the files lists from HuggingFace (no zips), then hfinfo'
 	@echo 'make hfinfo         hfinfos from the files lists in LFS/'
+	@echo 'make download       the missing PDFs from the GR site, from SINCE, newest first (MAX=, BUDGET=, RETRY=1)'
 	@echo 'make check          the infos checked; report in logs/ (SINCE=2025-06-01)'
 
 install:
@@ -46,6 +47,9 @@ pull:
 
 hfinfo:
 	$(RUN) hfinfo --lfs $(LFS)
+
+download:
+	$(RUN) download --since $(SINCE) $(if $(MAX),--max $(MAX),) $(if $(BUDGET),--budget $(BUDGET),) $(if $(RETRY),--retry,) $(if $(DRY_RUN),--dry-run,)
 
 check:
 	$(RUN) check --since $(SINCE)

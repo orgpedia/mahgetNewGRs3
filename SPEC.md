@@ -207,8 +207,9 @@ own paths on both sides. No Python program talks to HuggingFace; `pack.py` and `
 The portal's GR listing is read **without filtering by department** (filtering is unreliable), **without the
 search form** (it has a captcha) and **without the date fields** (they give the wrong year, §2.1): the default
 listing, page 1, then **Next >**, page after page, in a headless Chromium driven by Playwright through
-`traverser`, as `mahgetGR` did (§3.3). 10 rows a page, newest first; a wait after each click for the table to
-change (its first `Unique Code` differs from the page before), not a fixed sleep. The rows carry their department; the department is read from the
+`traverser`, as `mahgetGR` did (§3.3). 10 rows a page, newest first; **a random pause of 1 to 4 seconds before
+each click on Next**, then a wait for the table to change (its first `Unique Code` differs from the page before).
+The site is never pressed. The rows carry their department; the department is read from the
 row, not asked for.
 
 **The dropdown by its code, never by its text.** The portal's department dropdown has the same name on more than one
@@ -259,7 +260,10 @@ infos by year, PDFs by month, as on the dataset; a GR with no date goes to `unkn
 
 For each line of `pdfs.txt`, newest first: fetch **from the GR site** (the urlinfo's `source_url`) to
 `…/<record_key>.pdf.part`, check that it is a PDF (`%PDF-` and a size over 1 KB), rename to `<record_key>.pdf`,
-record `size` and `sha256`. A URL answering 404 is `failed` with `http_status: 404`. PDFs are not fetched from
+record `size` and `sha256`. A URL answering 404 is `failed` with `http_status: 404`. **A random pause of 1 to 4 seconds before every
+request.** The URL as listed is tried first (79 of the listing's URLs end in dots, `<code>....pdf`), then the plain
+`<code>.pdf`; the one that answered is kept as `url_fetched`. `--since` (default June 1, 2025) limits what is
+fetched; the backlog before it waits. PDFs are not fetched from
 archive.org or the Wayback Machine: the site is the source; a GR the site no longer serves is listed by
 `make check` for a person to decide. `pdfinfo` then reads each PDF downloaded and not yet read.
 

@@ -37,6 +37,13 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("hfinfo", help="hfinfos from the dataset's files lists (after make pull)")
     p.add_argument("--lfs", default="LFS/mahGRs", type=Path)
 
+    p = sub.add_parser("download", help="the missing PDFs from the GR site, newest first (1-4 s between requests)")
+    p.add_argument("--since", default="2025-06-01")
+    p.add_argument("--max", type=int, default=0, help="at most this many GRs (0: all)")
+    p.add_argument("--budget", type=float, default=0, help="seconds; no new GR started after them (0: no limit)")
+    p.add_argument("--retry", action="store_true", help="also GRs past their attempts or waiting their back-off")
+    p.add_argument("--dry-run", action="store_true", help="only count what would be fetched")
+
     p = sub.add_parser("check", help="the infos checked; a report of where the PDFs are")
     p.add_argument("--since", default="2025-06-01")
     p.add_argument("--report", type=Path, help="write the report here (default logs/check-<time>.md)")
@@ -57,6 +64,9 @@ def main(argv: list[str] | None = None) -> int:
     elif args.program == "hfinfo":
         from mahgetGRs import hfinfo
         _print_counts("hfinfo", hfinfo.run(args.lfs, infos, pdfs))
+    elif args.program == "download":
+        from mahgetGRs import download
+        _print_counts("download", download.run(infos, pdfs, args.since, args.max, args.budget, args.retry, args.dry_run))
     elif args.program == "check":
         from mahgetGRs import check
         problems, report = check.run(infos, pdfs, depts, args.since)
