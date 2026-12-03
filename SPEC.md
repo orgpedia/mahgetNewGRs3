@@ -1,6 +1,7 @@
 # mahgetNewGRs3: the Maharashtra GR crawler
 
-**Version:** 0.10 (December 3, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
+**Version:** 0.11 (December 3, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
+0.11: pdfinfo with pypdfium2 only; `fonts[].type` dropped, 8-bit fonts spotted by name (§6.1).
 0.10: pdfinfos in a new, smaller shape: pages, words, pages with images and with large images, fonts as a list
 (§6.1).
 0.9: `pdfinfo` runs in the same job right after `download`, and decides what may go to HuggingFace: a PDF it
@@ -440,7 +441,6 @@ OCR. One record per PDF.
 | `pages_with_large_images` | pages whose images together cover at least half the page: the estimate of pages needing OCR |
 | `fonts` | a list of the fonts that have words, used to spot old 8-bit encodings |
 | `fonts[].name` | font name, as the PDF gives it |
-| `fonts[].type` | PDF font type (`Type0`, `TrueType`, `Type1`, `Type3`) |
 | `fonts[].word_count` | words in this font |
 | `fonts[].script_word_counts` | those words by script, e.g. `{"Devanagari": 1124, "Latin": 4}` |
 
@@ -449,21 +449,28 @@ OCR. One record per PDF.
  "updated_at_utc": "2026-02-16T12:52:42Z",
  "page_count": 2, "word_count": 1160,
  "pages_with_images": 0, "pages_with_large_images": 0,
- "fonts": [{"name": "ABCDEE+Sakal Marathi", "type": "Type0", "word_count": 1128,
+ "fonts": [{"name": "ABCDEE+Sakal Marathi", "word_count": 1128,
             "script_word_counts": {"Devanagari": 1124, "Latin": 4}}]}
 ```
 
 * **A failure is the file's:** `failed` with `error: empty` (no pages) or `error: corrupt` (it does not open, or
   reading it fails). The download is then failed too (§5.3), and pdfinfo is measured again when a new file comes. So
   pdfinfos has no `attempts` nor `next_attempt_after_utc`.
-* **How it is measured:** words from PyMuPDF's text layer (`get_text`), each word's script the Unicode script most of
-  its letters are in; `fonts` sorted by `word_count`, largest first; a page's large images: the area of its images'
+* **How it is measured, with pypdfium2 only** (no PyMuPDF): words are pdfium's text split on spaces, a word's font
+  the font of its first character, its script the Unicode script most of its letters are in; `fonts` sorted by `word_count`, largest first; a page's large images: the area of its images'
   rectangles, clipped to the page and added up, against the page's area (overlaps counted twice: an estimate).
   `word_count` counts every word, including those whose font PDFs leave unnamed, so it can exceed the fonts' sum.
+  pdfium's words are the words on the page; PyMuPDF's word finder split Devanagari words where glyphs sit oddly, so
+  the old counts were more than double (December 3: 1,732 against 3,966, and 1,030 against 2,249, on two GRs).
+* **8-bit fonts are spotted by name.** pdfium does not give a font's type, and the PDF's font flags are the same for
+  the old 8-bit fonts and the Unicode ones (32 on every font tried), while the 8-bit fonts' text may come out as
+  Devanagari. So `config/settings.yml` lists the 8-bit font families (`legacy_fonts`: `DVOT-`, `Kruti Dev`,
+  `Shivaji`…, each with a comment), and `check` and the reports match `fonts[].name` against it, the `ABCDEE+`
+  subset prefix ignored. A new 8-bit font is added to the list when a person finds one.
 * **What the old pdfinfos had, and where it is now:** `file_size` is downloadinfos' `size`; `has_any_page_image` is
   `pages_with_images > 0`; `language` is read from the fonts' scripts when needed; `total_font_count`,
   `unresolved_word_count`, `created_at_utc`, `attempts` and `next_attempt_after_utc` are dropped; `fonts` is a list,
-  no longer keyed by the PDF's internal font numbers.
+  no longer keyed by the PDF's internal font numbers, without the font's `type`.
 * **Every pdfinfo is measured again in the new shape** in stage 1 (§10): the PDFs here in 1a, every PDF on HuggingFace
   in 1b, since `pages_with_large_images` needs the file. Until then the old lines stay as they were.
 
@@ -520,7 +527,7 @@ wayback_attempts: 5     # Save Page Now requests to the Wayback Machine (§5.5)
 archive_attempts: 3     # uploads to archive.org (§5.6)
 ```
 
-The pauses (1 to 4 seconds), the daily window (7 days), the weekly window (60 days), the circuit breaker (10), the
+The 8-bit font families (`legacy_fonts`, §6.1), the pauses (1 to 4 seconds), the daily window (7 days), the weekly window (60 days), the circuit breaker (10), the
 jobs' budgets and the artifacts' retention (14 days) are in the same file, each with its comment.
 
 ## 8. The jobs
