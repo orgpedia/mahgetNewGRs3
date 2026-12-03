@@ -1,6 +1,8 @@
 # mahgetNewGRs3: the Maharashtra GR crawler
 
-**Version:** 0.8 (December 3, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
+**Version:** 0.9 (December 3, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
+0.9: `pdfinfo` runs in the same job right after `download`, and decides what may go to HuggingFace: a PDF it
+cannot read is corrupt, is not pushed, and is downloaded again (§5.3, §5.4, §8).
 0.8: three scenarios and their constraints (§1); a try a day, a second go within it, limits a service in
 `config/settings.yml` (§7.1, §7.5); empty and corrupt files kept for archive.org, never on HuggingFace (§5.3); the
 byte index for range requests (§5.4); SHA-1 in base32 everywhere (§6); the jobs in three and four parts, the PDFs
@@ -42,7 +44,8 @@ listing crawled whole, six kinds of info, the two jobs. 0.1 was `PLAN.md`.
 3. **A night HuggingFace fails loses nothing:** that night's PDFs are kept as an artifact, and the next run pushes them.
 4. **A PDF not given up on lightly:** a GR is tried once a day, a second go within the try, until it has had
    `download_attempts` tries (10, §7.5).
-5. **Only good PDFs on HuggingFace:** an empty or corrupt file is never pushed there. archive.org takes it (and the
+5. **Only good PDFs on HuggingFace:** `pdfinfo` reads every PDF right after its download, in the same job, before the
+   push; an empty file, or one `pdfinfo` cannot read, is never pushed there. archive.org takes it (and the
    Wayback Machine takes whatever the site serves); it is downloaded again until a good one comes (§5.3).
 6. **archive.org and the Wayback Machine may lag:** the daily job sends them only the day's downloads, so as not to
    load them on weekdays; everything else is Sunday's. An upload days after the download is normal.
@@ -196,7 +199,7 @@ crawl), `MAX=<n>` (records), `STOP_BY=<HH:MM>` (UTC), `BUDGET=<minutes>`, `SCOPE
 | `make crawl DAYS=7` | the listing from page 1 until the stop rules (§5.1); pages and rows in `import/crawl/<run_id>/` |
 | `make register` | the last crawl's rows into urlinfos; every other kind given a row; `import/pdfs.txt` written |
 | `make download` | the missing PDFs from the GR site, a try a GR a day (§5.3); downloadinfos |
-| `make pdfinfo` | pdfinfos of the PDFs downloaded and not yet read |
+| `make pdfinfo` | pdfinfos of the PDFs downloaded and not yet read; the check before `push` (§5.3) |
 | `make pack` | the PDFs of `import/pdfs/` into their month zips in `LFS/mahGRs/` (each zip fetched first with `hf download` if it is on the dataset and not here), the files lists rewritten |
 | `make push` | `pack`; the one-writer check (§5.4); `hf upload` of the changed zips, files lists and infos; `hfinfo`; the pushed PDFs removed from `import/` |
 | `make wayback SCOPE=new` | Wayback copies (§5.5); waybackinfos |
@@ -287,30 +290,35 @@ is not on HuggingFace and has no good PDF here, that has had fewer than `downloa
 1. A random pause of 1 to 4 seconds; then the URL as listed (79 of the listing's URLs end in dots,
    `<code>....pdf`), then, on a 404, the plain `<code>.pdf`. The one that answered is kept as `url_fetched`.
 2. If that fails, **one more go** after a short pause (30 seconds). The two are one try: `attempts` goes up by one.
-3. **The file is checked by opening it** (PyMuPDF), and recorded as `pdf_check`:
-   * `valid`: it opens and has at least one page. Saved as `<record_key>.pdf` (through `.part`), `status: success`.
-   * `empty`: 0 bytes, or a PDF with no pages. `status: failed`, `error: empty`.
-   * `corrupt`: not a PDF, or one that does not open. `status: failed`, `error: corrupt`.
+3. **A first look at the bytes:** 0 bytes is `empty`; bytes not starting `%PDF-` are `corrupt`. Either is
+   `status: failed`, recorded as `pdf_check`, and kept as `<record_key>.invalid.pdf`. Otherwise the file is saved as
+   `<record_key>.pdf` (through `.part`), `status: success`, `pdf_check` waiting for `pdfinfo`.
 
-   An empty or corrupt file is kept beside, as `<record_key>.invalid.pdf`, for archive.org (§5.6); it never goes to
-   HuggingFace.
+**`pdfinfo`, in the same job, right after `download`, before `push`:** it opens every PDF downloaded and not yet
+read (PyMuPDF) and records what is in it (pages, images, fonts, language) in pdfinfos. It is also the check:
+* it opens, and has at least one page: `pdf_check: valid` in downloadinfos; the PDF may go to HuggingFace.
+* it has no pages: `empty`; it does not open, or reading it fails: `corrupt`. Then pdfinfo `status: failed` with the
+  reason, downloadinfo `status: failed`, `error: empty` or `corrupt` (the try counts, §7.1), and the file renamed
+  `<record_key>.invalid.pdf`.
+
+An empty or corrupt file is kept for archive.org (§5.6); it never goes to HuggingFace.
 4. Recorded: `http_status`, `size`, `sha1` (§6), `downloaded_at_utc`.
 
 **Again tomorrow:** a failed try (an error, an empty or a corrupt file) is tried again the next day, until the GR
 has had `download_attempts` tries; then `make check` lists it for a person. A good PDF that comes on a later try
 replaces the invalid one: it goes to HuggingFace that night, and archive.org's item gets the good PDF (§5.6).
 
-**Sources only from the GR site,** never from archive.org or the Wayback Machine. `pdfinfo` then reads each good PDF
-downloaded and not yet read.
+**Sources only from the GR site,** never from archive.org or the Wayback Machine.
 
 **Not yet in the code** (December 3): one try a day with a second go, `pdf_check` by opening the file, the
-`.invalid.pdf` copy, `sha1` in place of `sha256`, the limit from `config/settings.yml`. `download.py` today keeps
+`.invalid.pdf` copy, `sha1` in place of `sha256`, the limit from `config/settings.yml`; `pdfinfo.py` is not written. `download.py` today keeps
 only files starting `%PDF-`, backs off 1 h to 7 days, and stops at 5.
 
 ### 5.4 `pack` and `push` (HuggingFace)
 
-Not run in stages 1 and 2 (§10): until stage 3 the PDFs stay in `import/pdfs/` and the dataset is only read. Only
-good PDFs (`pdf_check: valid`) are packed.
+Not run in stages 1 and 2 (§10): until stage 3 the PDFs stay in `import/pdfs/` and the dataset is only read.
+**Only PDFs `pdfinfo` has read** are packed: downloadinfo `success` with `pdf_check: valid`, and pdfinfo `success`.
+A PDF downloaded and not yet read waits for `pdfinfo`; it is never pushed unread.
 
 1. **`pack`:** for each `import/pdfs/<dept>/<YYYY-MM>/` with good PDFs, the month's zip is brought into
    `LFS/mahGRs/pdfs/<dept>/` (`hf download --include "pdfs/<dept>/<YYYY-MM>.zip"`, when the files list names that
@@ -476,7 +484,7 @@ The jobs start at stage 4 (§10), once HuggingFace, archive.org and the Wayback 
 
 | Job | Does | Budget | Commits |
 |---|---|---|---|
-| `fetch` | `pull` (files lists); the PDFs of earlier runs' artifacts not yet on HuggingFace brought back; `crawl` (the last 7 days, `STOP_KNOWN=2`), `register`, `download` (every GR of the last 7 days still missing, one try each), `pdfinfo`, `push`; the run's PDFs (good and invalid, and any not pushed) uploaded as an artifact | 2 h | urlinfos, downloadinfos, pdfinfos, hfinfos |
+| `fetch` | `pull` (files lists); the PDFs of earlier runs' artifacts not yet on HuggingFace brought back; `crawl` (the last 7 days, `STOP_KNOWN=2`), `register`, `download` (every GR of the last 7 days still missing, one try each), `pdfinfo` (every PDF just downloaded: the check before the push), `push` (only what `pdfinfo` read); the run's PDFs (good and invalid, and any not pushed) uploaded as an artifact | 2 h | urlinfos, downloadinfos, pdfinfos, hfinfos |
 | `wayback` | after `fetch`: the latest commit pulled; `wayback` for the GRs downloaded today | 1 h | waybackinfos |
 | `archive` | after `wayback`, even if it failed: the latest commit pulled; the artifact downloaded; `archive` for the GRs downloaded today, with the Wayback URL where `wayback` got one; the artifact deleted once all its PDFs are on HuggingFace and archive.org | 1.5 h | archiveinfos |
 
@@ -487,7 +495,7 @@ attempt; whatever they miss is Sunday's.
 
 | Job | Does | Budget | Commits |
 |---|---|---|---|
-| `fetch` | as the daily one over the last 60 days, the known-page stop off: every GR still missing tried (under `download_attempts`, or `MAX_ATTEMPTS`); every artifact's PDFs not yet on HuggingFace pushed; hfinfos checked against the files lists | 3 h | urlinfos, downloadinfos, pdfinfos, hfinfos |
+| `fetch` | as the daily one over the last 60 days, the known-page stop off: every GR still missing tried (under `download_attempts`, or `MAX_ATTEMPTS`); every artifact's PDFs not yet on HuggingFace pushed; `pdfinfo` before the push, as daily; hfinfos checked against the files lists | 3 h | urlinfos, downloadinfos, pdfinfos, hfinfos |
 | `wayback` | every GR without a copy, under `wayback_attempts`, newest first; pending jobs polled | 5.5 h | waybackinfos |
 | `archive` | every GR without an item, under `archive_attempts`, newest first (its PDF from an artifact, or from HuggingFace by range request, §5.4); then the items without a Wayback URL that waybackinfo now has; then invalid files replaced by good ones | 5.5 h | archiveinfos |
 | `report` | `check`, `status`; the artifacts whose PDFs are all on HuggingFace and archive.org deleted | 30 min | the README |
