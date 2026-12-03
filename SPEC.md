@@ -1,6 +1,10 @@
 # mahgetNewGRs3: the Maharashtra GR crawler
 
-**Version:** 0.7 (December 2, 2026). Stage 0 built and run (§10); the rest not built.
+**Version:** 0.8 (December 3, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
+0.8: three scenarios and their constraints (§1); a try a day, a second go within it, limits a service in
+`config/settings.yml` (§7.1, §7.5); empty and corrupt files kept for archive.org, never on HuggingFace (§5.3); the
+byte index for range requests (§5.4); SHA-1 in base32 everywhere (§6); the jobs in three and four parts, the PDFs
+between them as artifacts, never in git (§8).
 0.7: the infos in git, never the PDFs (§3.2, D1); PDFs downloaded from the GR site only, not from archive.org or
 the Wayback Machine (§5.3); the next steps (§12).
 0.6: `mah2024` as a source of PDFs (§2.2); stage 0, the old records and PDFs brought here, built and run (§9, §10);
@@ -19,15 +23,31 @@ listing crawled whole, six kinds of info, the two jobs. 0.1 was `PLAN.md`.
 
 ---
 
-## 1. Goals
+## 1. Three scenarios, and the constraints they share
 
-1. **PDFs on HuggingFace fast, once the daily job runs.** The departments' repositories start only once a GR's PDF is
-   in its month's zip, so the daily job's first part is crawl, download, push, and nothing else. Until then
-   (stages 1 to 3, §10) HuggingFace is not touched: the departments' side is changing, and the PDFs are kept on the Mac.
-2. **archive.org and the Wayback Machine second.** Each has its own program and its own info, and may take a 6-hour
-   job of its own; the daily job does only the day's new GRs, the weekly job everything left.
-3. **Anything can fail, and nothing is lost or done twice** (§7): every program can be stopped at any point and run
-   again; every record knows what was done to it; the services themselves are the truth for what they hold.
+### 1.1 The scenarios
+
+| # | Scenario | When | What |
+|---|---|---|---|
+| 1 | **Setup** | once, now (stages 0 to 4, §10) | every GR from June 1, 2025 listed, downloaded, and on HuggingFace, archive.org and the Wayback Machine; the infos right; then the jobs switched on |
+| 2 | **Daily** | Monday to Saturday (§8.1) | the last 7 days: the new GRs crawled, downloaded and on HuggingFace within the hour; the Wayback Machine and archive.org for the day's downloads only, a best attempt |
+| 3 | **Weekly** | Sunday (§8.2) | a longer window, and whatever the week missed: every retry left, and up to 5.5 hours each for the Wayback Machine and archive.org |
+
+### 1.2 The constraints
+
+1. **No PDF in git, ever,** not even for a night. Between jobs, and on a night HuggingFace fails, PDFs travel as
+   GitHub Actions artifacts (§8.3).
+2. **HuggingFace first and fast:** the departments' repositories start only once a GR's PDF is in its month's zip.
+   The daily job downloads and pushes before anything else.
+3. **A night HuggingFace fails loses nothing:** that night's PDFs are kept as an artifact, and the next run pushes them.
+4. **A PDF not given up on lightly:** a GR is tried once a day, a second go within the try, until it has had
+   `download_attempts` tries (10, §7.5).
+5. **Only good PDFs on HuggingFace:** an empty or corrupt file is never pushed there. archive.org takes it (and the
+   Wayback Machine takes whatever the site serves); it is downloaded again until a good one comes (§5.3).
+6. **archive.org and the Wayback Machine may lag:** the daily job sends them only the day's downloads, so as not to
+   load them on weekdays; everything else is Sunday's. An upload days after the download is normal.
+7. **A GitHub job stops at 6 hours,** and the Wayback Machine is slow: each service has its own job and time budget.
+8. **Simple over clever:** rules that hold when anything fails (§7), and settings a person can read in a hurry (§7.5).
 
 ## 2. What we start from (measured December 2)
 
@@ -85,7 +105,7 @@ mahgetNewGRs3/
   config/
     depts.yml                    the 33 departments: form_option (the portal's code, the key, §5.1), name_en,
     depts-new.yml                the 20 departments of June 24, 2026     portal_until/from, split_*, masthead…
-    settings.yml                 the dataset; the windows; thresholds, back-off, budgets, rate limits (§7)
+    settings.yml                 the limits of tries (§7.5), windows, pauses, budgets, artifacts' retention
   src/mahgetGRs/
     __init__.py
     cli.py                       `mahgetGRs <program> [options]`: one subcommand a program, the same options everywhere
@@ -123,7 +143,8 @@ mahgetNewGRs3/
     pdfs/<dept>/<YYYY-MM>/<record_key>.pdf      downloaded, kept until in their zip        never in git
     infos/<dept>/<kind>/<YYYY>.jsonl            the six kinds (§6), the dataset's paths   in git
   LFS/mahGRs/                    not in git: the dataset's local copy, written only by `hf download` and pack.py
-    pdfs/<dept>/<YYYY-MM>.zip, pdfs/<dept>/<dept>_files.txt, infos/<dept>/<kind>/<YYYY>.jsonl, crawl/<YYYY-MM>.zip
+    pdfs/<dept>/<YYYY-MM>.zip, pdfs/<dept>/<dept>_files.txt, pdfs/<dept>/<dept>_index.tsv (§5.4),
+    infos/<dept>/<kind>/<YYYY>.jsonl, crawl/<YYYY-MM>.zip
   logs/                          not in git: logs/<run_id>.jsonl
 
 **`import/` and the dataset have the same paths:** `import/pdfs/<dept>/<YYYY-MM>/` is packed into
@@ -140,7 +161,7 @@ mahgetNewGRs3/
 | | Git | Dataset (`Orgpedia/mahGRs`) |
 |---|---|---|
 | code, config, tests, workflows, README with its status table | yes | |
-| PDFs | **never** (`import/pdfs/` ignored) | `pdfs/<dept>/<YYYY-MM>.zip`, `pdfs/<dept>/<dept>_files.txt` |
+| PDFs | **never** (`import/pdfs/` ignored); between jobs, GitHub Actions artifacts (§8.3) | `pdfs/<dept>/<YYYY-MM>.zip`, `<dept>_files.txt`, `<dept>_index.tsv` |
 | infos (§6) | `import/infos/<dept>/<kind>/<YYYY>.jsonl`: text, made to be committed (8,670 files, 474 MB, none over 20 MB on December 2) | `infos/<dept>/<kind>/<YYYY>.jsonl`, copied from git at each push (stage 3 on) |
 | listing pages as fetched | | `crawl/<YYYY-MM>.zip`, a month of runs a zip (D3) |
 | logs | | |
@@ -164,8 +185,8 @@ mahgetNewGRs3/
 ## 4. Make commands
 
 Variables: `SINCE=<YYYY-MM-DD>` or `DAYS=<n>` (the window), `DEPT=<code>` (one department, the programs after the
-crawl), `MAX=<n>` (records), `STOP_BY=<HH:MM>` (UTC), `BUDGET=<minutes>`, `SCOPE=new|all` (§8), `RETRY=1` (past
-thresholds too), `VERBOSE=1`.
+crawl), `MAX=<n>` (records), `STOP_BY=<HH:MM>` (UTC), `BUDGET=<minutes>`, `SCOPE=new|all` (§8), `MAX_ATTEMPTS=<n>`
+(this run's limit of tries in place of `config/settings.yml`'s, §7.5), `VERBOSE=1`.
 
 | Command | Does |
 |---|---|
@@ -174,7 +195,7 @@ thresholds too), `VERBOSE=1`.
 | `make pull` | `hf download Orgpedia/mahGRs --repo-type dataset --local-dir LFS/mahGRs --include "pdfs/*/*_files.txt" "infos/*"`; the infos copied into `import/infos/`; `hfinfo` |
 | `make crawl DAYS=7` | the listing from page 1 until the stop rules (§5.1); pages and rows in `import/crawl/<run_id>/` |
 | `make register` | the last crawl's rows into urlinfos; every other kind given a row; `import/pdfs.txt` written |
-| `make download` | `import/pdfs.txt`'s PDFs; downloadinfos |
+| `make download` | the missing PDFs from the GR site, a try a GR a day (§5.3); downloadinfos |
 | `make pdfinfo` | pdfinfos of the PDFs downloaded and not yet read |
 | `make pack` | the PDFs of `import/pdfs/` into their month zips in `LFS/mahGRs/` (each zip fetched first with `hf download` if it is on the dataset and not here), the files lists rewritten |
 | `make push` | `pack`; the one-writer check (§5.4); `hf upload` of the changed zips, files lists and infos; `hfinfo`; the pushed PDFs removed from `import/` |
@@ -258,47 +279,90 @@ infos by year, PDFs by month, as on the dataset; a GR with no date goes to `unkn
 
 ### 5.3 `download` and `pdfinfo`
 
-For each line of `pdfs.txt`, newest first: fetch **from the GR site** (the urlinfo's `source_url`) to
-`…/<record_key>.pdf.part`, check that it is a PDF (`%PDF-` and a size over 1 KB), rename to `<record_key>.pdf`,
-record `size` and `sha256`. A URL answering 404 is `failed` with `http_status: 404`. **A random pause of 1 to 4 seconds before every
-request.** The URL as listed is tried first (79 of the listing's URLs end in dots, `<code>....pdf`), then the plain
-`<code>.pdf`; the one that answered is kept as `url_fetched`. `--since` (default June 1, 2025) limits what is
-fetched; the backlog before it waits. PDFs are not fetched from
-archive.org or the Wayback Machine: the site is the source; a GR the site no longer serves is listed by
-`make check` for a person to decide. `pdfinfo` then reads each PDF downloaded and not yet read.
+**What is fetched:** each GR of the window (`--since`, default June 1, 2025; the daily job: the last 7 days) that
+is not on HuggingFace and has no good PDF here, that has had fewer than `download_attempts` tries (§7.5;
+`MAX_ATTEMPTS=13` for one run), and that has not been tried today. Newest first.
+
+**A try,** at most one a GR a day, every try counted whatever its outcome:
+1. A random pause of 1 to 4 seconds; then the URL as listed (79 of the listing's URLs end in dots,
+   `<code>....pdf`), then, on a 404, the plain `<code>.pdf`. The one that answered is kept as `url_fetched`.
+2. If that fails, **one more go** after a short pause (30 seconds). The two are one try: `attempts` goes up by one.
+3. **The file is checked by opening it** (PyMuPDF), and recorded as `pdf_check`:
+   * `valid`: it opens and has at least one page. Saved as `<record_key>.pdf` (through `.part`), `status: success`.
+   * `empty`: 0 bytes, or a PDF with no pages. `status: failed`, `error: empty`.
+   * `corrupt`: not a PDF, or one that does not open. `status: failed`, `error: corrupt`.
+
+   An empty or corrupt file is kept beside, as `<record_key>.invalid.pdf`, for archive.org (§5.6); it never goes to
+   HuggingFace.
+4. Recorded: `http_status`, `size`, `sha1` (§6), `downloaded_at_utc`.
+
+**Again tomorrow:** a failed try (an error, an empty or a corrupt file) is tried again the next day, until the GR
+has had `download_attempts` tries; then `make check` lists it for a person. A good PDF that comes on a later try
+replaces the invalid one: it goes to HuggingFace that night, and archive.org's item gets the good PDF (§5.6).
+
+**Sources only from the GR site,** never from archive.org or the Wayback Machine. `pdfinfo` then reads each good PDF
+downloaded and not yet read.
+
+**Not yet in the code** (December 3): one try a day with a second go, `pdf_check` by opening the file, the
+`.invalid.pdf` copy, `sha1` in place of `sha256`, the limit from `config/settings.yml`. `download.py` today keeps
+only files starting `%PDF-`, backs off 1 h to 7 days, and stops at 5.
 
 ### 5.4 `pack` and `push` (HuggingFace)
 
-Not run in stages 1 and 2 (§10): until stage 3 the PDFs stay in `import/pdfs/` and the dataset is only read.
+Not run in stages 1 and 2 (§10): until stage 3 the PDFs stay in `import/pdfs/` and the dataset is only read. Only
+good PDFs (`pdf_check: valid`) are packed.
 
-1. **`pack`:** for each `import/pdfs/<dept>/<YYYY-MM>/` with PDFs, the month's zip is brought into
+1. **`pack`:** for each `import/pdfs/<dept>/<YYYY-MM>/` with good PDFs, the month's zip is brought into
    `LFS/mahGRs/pdfs/<dept>/` (`hf download --include "pdfs/<dept>/<YYYY-MM>.zip"`, when the files list names that
-   month); the PDFs it lacks are added as stored members, names sorted, times fixed; members already there are never
-   rewritten nor replaced; `<dept>_files.txt` rewritten from the zips.
+   month); the PDFs it lacks are added as **stored** members, names sorted, times fixed; members already there are
+   never rewritten nor replaced; `<dept>_files.txt` and `<dept>_index.tsv` rewritten from the zips.
 2. **One writer:** the dataset's `<dept>_files.txt` is downloaded again and compared with the one `pack` started
    from; if another writer changed it, the push stops.
-3. **`hf upload`** of the changed zips and files lists, then the infos, in commits of under 100 files (one
+3. **`hf upload`** of the changed zips, files lists and indexes, then the infos, in commits of under 100 files (one
    `hf upload` a department; `hf upload-large-folder` if a commit would hold more).
 4. **`hfinfo`** sets hfinfo from the files lists now on the dataset: a member listed is `success` (`path` the zip,
-   `member`, `size`); only then are its PDFs removed from `import/pdfs/`.
+   `member`, `size`, `sha1`); only then are its PDFs removed from `import/pdfs/`.
+5. **If HuggingFace fails** (an upload that does not return, or the files list changed), nothing is lost: the PDFs
+   stay, hfinfo is not `success`, and the job keeps them in its artifact (§8.3) for the next run to push.
+
+**The byte index, `pdfs/<dept>/<dept>_index.tsv`:** one per department, beside `<dept>_files.txt`, written in the
+same commit. A line a PDF:
+
+```
+zip                         member                     start     end       size    sha1
+pdfs/mahfin/2026-03.zip     202603121530451207.pdf     1048576   1302455   253880  OXNIHN3R6IOLFJXW2DCEV2AEH6NK63TT
+```
+
+`start` and `end` are the first and last byte of the member's data in the zip (stored, so the bytes are the PDF's
+own). One HTTP range request (`Range: bytes=start-end`) to the zip's URL on HuggingFace then gives a single PDF,
+without the rest of the zip: archive.org's job uses it for PDFs no longer here (§5.6), and so can anyone. The
+files list stays as it is: the departments' template reads it.
 
 ### 5.5 `wayback`
 
-For each record in scope without a Wayback copy: the availability API first, and a snapshot of the source URL
-already there is recorded and not saved again. Otherwise Save Page Now 2: the job's id kept as `status: pending`,
-polled within the run and on the next run, until `success` or `failed`. Its own back-off, as the Wayback Machine is
-the slowest and most often down.
+For each GR in scope without a Wayback copy, fewer than `wayback_attempts` tries (§7.5): the availability API first,
+and a snapshot of the source URL already there is recorded (`found_existing: true`) and not saved again. Otherwise
+Save Page Now 2: the job's id kept as `job_id` with `status: pending`, polled within the run and by the next run,
+until `success` or `failed`; `job_id` cleared then. The Wayback Machine takes the URL, not our file, so a GR whose
+download was empty or corrupt is saved too. Scope: the daily job, the GRs downloaded that day; the weekly job, every
+GR without a copy, newest first. Once a GR has a copy, later snapshots are the Wayback Machine's own business.
 
 ### 5.6 `archive`
 
-For each record in scope:
+For each GR in scope, fewer than `archive_attempts` tries (§7.5), after the Wayback job (its URLs read from the
+committed waybackinfos):
 
-1. **No item yet** (looked up on archive.org first; an item that exists is only recorded): created with the PDF, from
-   the local copy (always here until stage 3) or its month zip (§5.7), and the metadata: title, department, GR date, unique code, source URL, and the
-   Wayback URL **if waybackinfo has one**; otherwise without, `wayback_url_added: false`. The daily job never waits
-   for the Wayback Machine.
-2. **An item without the Wayback URL, which waybackinfo now has:** the item's metadata updated, the PDF not uploaded
-   again; `wayback_url_added: true`.
+1. **No item yet** (looked up on archive.org first; an item that exists is only recorded): created with the PDF and
+   the metadata: title, department, GR date, unique code, source URL, `pdf_check`, and the Wayback URL **if
+   waybackinfo has one**; otherwise without, `wayback_url_added: false`. An empty or corrupt file is uploaded as it
+   came, its `pdf_check` saying so.
+2. **An item without the Wayback URL, which waybackinfo now has:** the metadata updated, the PDF not uploaded again;
+   `wayback_url_added: true`.
+3. **An item holding an empty or corrupt file, when a good PDF has come since:** the good PDF uploaded into the same
+   item in its place; `pdf_replaced_at_utc`.
+
+**Where its PDF comes from:** the job's artifact (§8.3), the day's PDFs; else, for a PDF already on HuggingFace, one
+range request using the byte index (§5.4). Never the GR site again, never a whole zip.
 
 ### 5.7 The GRs already on HuggingFace
 
@@ -330,11 +394,17 @@ one of `not_attempted`, `pending` (Wayback only), `success`, `failed`.
 | Kind | Written by | Its own fields |
 |---|---|---|
 | `urlinfos` | register | `unique_code`, `title`, `department_listed`, `department_code`, `listed_in`, `gr_date`, `source_url`, `first_seen_crawl_date`, `last_seen_crawl_date`, `first_seen_run`, `created_at_utc` (no `status`) |
-| `downloadinfos` | download | `http_status`, `size`, `sha256`, `downloaded_at_utc` |
+| `downloadinfos` | download | `http_status`, `size`, `sha1`, `pdf_check` (`valid`, `empty`, `corrupt`), `url_fetched`, `downloaded_at_utc`, `source` |
 | `pdfinfos` | pdfinfo | as now: `file_size`, `page_count`, `pages_with_images`, `fonts`, `language`… |
-| `hfinfos` | push | `path` (the zip), `member`, `size`, `commit`, `pushed_at_utc` |
-| `waybackinfos` | wayback | `url`, `content_url`, `archive_time`, `sha1`, `length`, `mimetype`, `status_code`, `job_id` (while pending), `found_existing` |
-| `archiveinfos` | archive | `identifier`, `url`, `wayback_url_added`, `uploaded_at_utc`, `metadata_updated_at_utc`, `found_existing` |
+| `hfinfos` | hfinfo | `path` (the zip), `member`, `size`, `sha1`, `commit`, `pushed_at_utc`, `checked_at_utc` |
+| `waybackinfos` | wayback | `url` (the capture's page; its bytes are at the same URL with `id_` after the timestamp), `archive_time`, `sha1`, `length`, `mimetype`, `status_code`, `job_id` (while pending), `found_existing` |
+| `archiveinfos` | archive | `identifier`, `url`, `sha1`, `pdf_check`, `wayback_url_added`, `uploaded_at_utc`, `metadata_updated_at_utc`, `pdf_replaced_at_utc`, `found_existing` |
+
+**One hash everywhere: SHA-1, written in base32** (`OXNIHN3R6IOLFJXW2DCEV2AEH6NK63TT`), the form the Wayback Machine
+gives and cannot change. archive.org's SHA-1 (hex) and the old records' (hex) are stored converted. So `check`
+compares the same file on the three services with one field. SHA-1 here names public files and finds changed or
+damaged copies; it is not a guard against forgery. (December 3: the 224 GRs with both an old SHA-1 and a Wayback
+one all agree once converted.) `content_url` is dropped from waybackinfos: it is `url` with `id_` added.
 
 No field sums up others (§N25): no `state`. The README's table counts each kind's `status` by department.
 
@@ -345,63 +415,98 @@ template is not changed now (D2).
 ## 7. Failure: what may go wrong, and what happens
 
 ### 7.1 A record
-* **Attempts and back-off:** each failure adds to `attempts` and sets `next_attempt_after_utc` (1 h, 6 h, 1 d, 3 d,
-  7 d…). A program skips a record until then, and past its kind's threshold (`settings.yml`: download 5, push 5,
-  archive 5, wayback 10) unless `RETRY=1`. The weekly job sets `RETRY=1` for the fast part.
+* **Tries, counted:** every try adds one to `attempts`, whatever went wrong; a GR is tried at most once a day
+  (`next_attempt_after_utc` is the next day), a download with one second go within the try (§5.3).
+* **A limit a service:** `download_attempts` 10, `wayback_attempts` 5, `archive_attempts` 3 (§7.5). Past it, no
+  program tries the GR again, and `make check` lists it. `MAX_ATTEMPTS=<n>` raises the limit for one run (the weekly
+  job with `MAX_ATTEMPTS=13` tries again every GR under 13).
+* **Ten tries are at least ten days,** so a site down for a day costs each GR one try, which the limit allows for.
 * **One record never stops a run:** its error is recorded and the run goes on.
 
 ### 7.2 A service
-* **Timeouts** on every request; **retries** with back-off within a run for errors that pass (timeouts, 429, 5xx).
-* **The circuit breaker:** after `K` failures in a row (`settings.yml`, default 10) a program takes the service as
-  down, stops, records `circuit_open` in its run log and exits 0, so the next steps still run; a 429's `Retry-After`
-  is obeyed.
+* **Timeouts** on every request.
+* **The circuit breaker:** after 10 failures in a row a program takes the service as down, stops, records it in its
+  run log and exits 0, so the next steps still run; the next run starts afresh.
+* **A 429's `Retry-After`** is obeyed.
 
 ### 7.3 A run
 * **Stopped at any point** (the 6-hour limit, a crash, a cancel): infos are written atomically (a temporary file
-  renamed) and flushed every 50 records or 2 minutes, so a run loses at most what it did since; a `.part` file is
-  never taken for a PDF; a record is `success` only after its service said so.
-* **Budgets:** `--stop-by` and `--budget`: no new record is started after the time; each job's budget leaves 20
-  minutes for `push_infos` and the commit.
-* **Every job ends by saving:** `push_infos` and `status` run even when an earlier step failed (`if: always()`).
+  renamed) and saved every 50 records, so a run loses at most what it did since; a `.part` file is never taken for a
+  PDF; a record is `success` only after its service said so.
+* **Budgets:** `--budget`: no new record is started after it; each job's budget leaves 20 minutes for the commit.
+* **Every job ends by saving:** its infos committed and its artifact uploaded even when a step failed (`if: always()`).
 * **One run at a time:** both workflows share one concurrency group, never cancelling a run in progress; the daily job
   does not run on Sunday, the weekly job's day.
+* **Small facts in git, large files in artifacts:** a job hands the next its results through committed infos (the
+  Wayback URLs for archive.org's job), and its PDFs through an artifact (§8.3).
 
 ### 7.4 `make check`: the services are the truth
-* hfinfo `success` ⇔ the member is in `<dept>_files.txt` with the same size; a difference is set right in hfinfo.
-* archiveinfo `success` ⇔ the item exists (sampled daily, all weekly); waybackinfo `success` ⇔ a snapshot exists.
+* hfinfo `success` ⇔ the member is in `<dept>_files.txt`, with the same size and SHA-1 as the index; a difference is
+  set right in hfinfo.
+* archiveinfo `success` ⇔ the item exists, its file's SHA-1 as recorded (sampled daily, all weekly); waybackinfo
+  `success` ⇔ a snapshot exists.
 * every record has a line in all six kinds, in the same department and year; no code twice; no `unknown` department.
+* the GRs past a limit, listed by service, for a person.
 * the counts by department and month: listed, downloaded, on HuggingFace, on archive.org, on the Wayback Machine.
+
+### 7.5 `config/settings.yml`
+
+The settings a person changes, each with a comment long enough to act on in a hurry, without reading the code:
+
+```yaml
+# How many tries a GR gets, a service each. A try is one attempt on one day: a download's try includes its one
+# second go after 30 seconds. Every try counts, whatever went wrong (a 404, a timeout, an empty or corrupt file).
+# A GR is tried at most once a day, so 10 tries take at least 10 days.
+# At the limit the GR is not tried again by any job, and `make check` lists it under "past the limit".
+# To try such GRs again for one run, without changing this file: make <target> MAX_ATTEMPTS=13
+# (every GR with fewer than 13 tries is tried). Raise a value here only to change it for good.
+download_attempts: 10   # downloads from the GR site (§5.3)
+wayback_attempts: 5     # Save Page Now requests to the Wayback Machine (§5.5)
+archive_attempts: 3     # uploads to archive.org (§5.6)
+```
+
+The pauses (1 to 4 seconds), the daily window (7 days), the weekly window (60 days), the circuit breaker (10), the
+jobs' budgets and the artifacts' retention (14 days) are in the same file, each with its comment.
 
 ## 8. The jobs
 
 The jobs start at stage 4 (§10), once HuggingFace, archive.org and the Wayback Machine agree with the infos.
 
-### 8.1 Daily: Monday to Saturday, 21:47 IST (`cron: "17 16 * * 1-6"`, UTC)
+### 8.1 Daily: Monday to Saturday, 21:47 IST (`cron: "17 16 * * 1-6"`, UTC), three jobs
 
-| Step | Program | Scope | Budget |
+| Job | Does | Budget | Commits |
 |---|---|---|---|
-| 1 | `pull` | files lists; infos of this year and last | |
-| 2 | `crawl` | the last 7 days, `STOP_KNOWN=2` | 30 min |
-| 3 | `register`, `download`, `pdfinfo`, `push` | what the crawl found | 60 min |
-| 4 | `wayback` | `SCOPE=new`: the GRs downloaded today | 45 min |
-| 5 | `archive` | `SCOPE=new`: the GRs downloaded today, with the Wayback URL when step 4 got one | 45 min |
-| 6 | `push_infos`, `status`, commit | always | |
+| `fetch` | `pull` (files lists); the PDFs of earlier runs' artifacts not yet on HuggingFace brought back; `crawl` (the last 7 days, `STOP_KNOWN=2`), `register`, `download` (every GR of the last 7 days still missing, one try each), `pdfinfo`, `push`; the run's PDFs (good and invalid, and any not pushed) uploaded as an artifact | 2 h | urlinfos, downloadinfos, pdfinfos, hfinfos |
+| `wayback` | after `fetch`: the latest commit pulled; `wayback` for the GRs downloaded today | 1 h | waybackinfos |
+| `archive` | after `wayback`, even if it failed: the latest commit pulled; the artifact downloaded; `archive` for the GRs downloaded today, with the Wayback URL where `wayback` got one; the artifact deleted once all its PDFs are on HuggingFace and archive.org | 1.5 h | archiveinfos |
 
-Steps 1 to 3 are the job's purpose: the day's PDFs on HuggingFace within the first hour. Steps 4 and 5 continue on
-error.
+`fetch` is the day's purpose: the PDFs on HuggingFace within the first hour. `wayback` and `archive` are a best
+attempt; whatever they miss is Sunday's.
 
-### 8.2 Weekly: Sunday, three jobs in a row (from 05:43 IST, `cron: "13 0 * * 0"`, UTC)
+### 8.2 Weekly: Sunday, from 05:43 IST (`cron: "13 0 * * 0"`, UTC), four jobs in a row
 
-| Job | Make | Scope | Budget |
+| Job | Does | Budget | Commits |
 |---|---|---|---|
-| `fast` | `weekly_fast` | the last 60 days, the known-page stop off; failed downloads and pushes retried; `check` of hfinfos against the files lists | 2 h |
-| `wayback` | `weekly_wayback` | every record without a Wayback copy, newest first; pending jobs polled | 5.5 h |
-| `archive` | `weekly_archive` | every record without an item, newest first; then items without the Wayback URL that waybackinfo now has | 5.5 h |
-| `report` | `check`, `status`, commit | always | |
+| `fetch` | as the daily one over the last 60 days, the known-page stop off: every GR still missing tried (under `download_attempts`, or `MAX_ATTEMPTS`); every artifact's PDFs not yet on HuggingFace pushed; hfinfos checked against the files lists | 3 h | urlinfos, downloadinfos, pdfinfos, hfinfos |
+| `wayback` | every GR without a copy, under `wayback_attempts`, newest first; pending jobs polled | 5.5 h | waybackinfos |
+| `archive` | every GR without an item, under `archive_attempts`, newest first (its PDF from an artifact, or from HuggingFace by range request, §5.4); then the items without a Wayback URL that waybackinfo now has; then invalid files replaced by good ones | 5.5 h | archiveinfos |
+| `report` | `check`, `status`; the artifacts whose PDFs are all on HuggingFace and archive.org deleted | 30 min | the README |
 
-Each job pulls the infos, runs, and pushes only its own kinds (`fast`: urlinfos, downloadinfos, pdfinfos, hfinfos;
-`wayback`: waybackinfos; `archive`: archiveinfos), so a job that stops never overwrites another's files. The backlog
-before June 2025 (138,438 GRs without a Wayback copy) is worked down a week at a time, newest first.
+Each job pulls the latest commit, runs, and commits only its own kinds, so a job that stops never overwrites another's
+files. The backlog before June 2025 (about 141,000 GRs without a Wayback copy) is worked down a week at a time,
+newest first.
+
+### 8.3 Artifacts: the PDFs between jobs
+
+* **What:** a GitHub Actions artifact a run, `pdfs-<run_id>`, holding the PDFs that run downloaded (good ones and
+  `.invalid.pdf`) and any it could not push to HuggingFace, at their `import/pdfs/` paths.
+* **Why:** a later job of the same run (archive.org's) reads them without fetching them again, from the site or from
+  HuggingFace; and a night HuggingFace fails, the next run's `fetch` downloads the artifact and pushes it. No PDF is
+  ever committed.
+* **Deleted as soon as it is no longer needed:** when every PDF in it is on HuggingFace (the good ones) and on
+  archive.org (all), by the job that makes it so (`archive`, or Sunday's `report`). Retention is set to 14 days as a
+  safety net, not 90, so a missed deletion does not pile up.
+* **Facts stay in git:** an artifact holds files only; what was done with them is in the infos.
 
 ## 9. The old records (once)
 
@@ -449,6 +554,11 @@ About 15,000 PDFs (5 GB) are kept on the Mac through stages 1 to 3, with the inf
 | D2 | The departments' repositories read `uploadinfos` (template.mahdept's `make import` and `sources.json`) | Decided December 2: the template is not changed now; the six kinds kept apart; no combined `uploadinfos` for now. To decide before stage 3: whether the departments need `uploadinfos` for the GRs after February 5, 2026 (`sources.json` may hold what they need) |
 | D3 | The listing pages kept | Yes, `crawl/<YYYY-MM>.zip` on the dataset: small, and the evidence of what the portal listed and when |
 | D4 | The 36/56 mix-up in the department list (English: 36 Marketing, 56 Textiles; Marathi the other way), and names on two codes | Decided December 2: the dropdown by code only (§5.1); the depts files' names for 36 and 56 corrected from the first GRs seen under each code |
+| D6 | One hash | Decided December 3: SHA-1 in base32, as the Wayback Machine gives it (§6) |
+| D7 | PDFs when HuggingFace fails a night | Decided December 3: kept as a GitHub Actions artifact, not committed; pushed by the next run (§8.3) |
+| D8 | Tries | Decided December 3: one a day, every one counted; download 10, Wayback 5, archive.org 3, in `config/settings.yml` (§7) |
+| D9 | Empty and corrupt downloads | Decided December 3: tried again; kept for archive.org, never on HuggingFace; archive.org's file replaced when a good one comes; the Wayback Machine left to its own snapshots (§5.3, §5.6) |
+| D10 | The byte index | Decided December 3: one file a department, `<dept>_index.tsv`, beside the files list (§5.4) |
 | D5 | The 18,639 old GRs with no PDF on the dataset | After stage 3: `register` takes them from the old infos into `pdfs.txt`; downloaded from the GR site; a GR it no longer serves listed for a person |
 
 ## 12. Next steps (December 2)
