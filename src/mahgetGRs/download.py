@@ -1,15 +1,18 @@
-"""``make download``: the PDFs of GRs neither on HuggingFace nor here, from the GR site (SPEC.md §5.3).
+"""``make download``: the missing PDFs from the GR site, a try a GR a day (SPEC.md §5.3).
 
-Newest first. Before every request a random pause of 1 to 4 seconds, so the site is never pressed. The URL as
-the listing gave it is tried first (some end in dots, ``<code>....pdf``), then the plain ``<code>.pdf`` if the
-first answers 404. A file is kept only if it is a PDF (``%PDF-``, over 1 KB): written to ``.part``, then renamed.
-Each outcome goes into downloadinfos; the infos are saved every 50 GRs and at the end, so a run stopped at any
-point loses at most those. Stops by itself if the site fails ten times in a row (SPEC.md §7.2).
+A GR is fetched when it is not on HuggingFace, has no PDF here, has had fewer tries than ``download_attempts``
+(``config/settings.yml``; ``--max-attempts`` for one run) and was not tried today. Newest first.
+
+A try: a random pause (``pause_seconds``); the URL as listed, then the plain ``<code>.pdf`` on a 404; if that
+fails, one second go after ``second_go_pause_seconds``. Every try counts, whatever its outcome, and the GR waits
+for the next day. Then a first look at the bytes: 0 bytes is ``empty``, bytes not starting ``%PDF-`` are
+``corrupt``; either is a failed try, kept as ``<record_key>.invalid.pdf`` for archive.org. Otherwise the file is
+saved as ``<record_key>.pdf`` (through ``.part``) and ``pdfinfo`` decides whether it is valid. Infos saved every
+50 GRs; the run stops when the site fails ``circuit_breaker`` times in a row.
 """
 
 from __future__ import annotations
 
-import hashlib
 import random
 import re
 import time
@@ -19,35 +22,40 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from mahgetGRs.lib.infos import InfoStore, now_utc, partition_month
+from mahgetGRs.lib.hashes import sha1_b32_bytes
+from mahgetGRs.lib.infos import InfoStore, is_record_key, now_utc, partition_month
+from mahgetGRs.lib.settings import Settings
 
 USER_AGENT = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
               "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
-PAUSE_SECONDS = (1.0, 4.0)
-TIMEOUT_SECONDS = 60
-MIN_PDF_BYTES = 1024
-MAX_ATTEMPTS = 5
-BACKOFF_HOURS = (1, 6, 24, 72, 168)
+SITE = "https://gr.maharashtra.gov.in/Site/Upload/Government%20Resolutions/English/"
 SAVE_EVERY = 50
-CIRCUIT_BREAKER = 10  # failures in a row other than 404: the site is taken as down
 TRAILING_DOTS_RE = re.compile(r"(?:\.|%E2%80%A6|…)+\.pdf$", re.IGNORECASE)
+IST = timezone(timedelta(hours=5, minutes=30))
 
 
 def candidate_urls(source_url: str, key: str) -> list[str]:
     urls = [source_url] if source_url else []
     plain = TRAILING_DOTS_RE.sub(".pdf", source_url) if source_url else ""
     if not plain or key not in plain:
-        plain = f"https://gr.maharashtra.gov.in/Site/Upload/Government%20Resolutions/English/{key}.pdf"
+        plain = f"{SITE}{key}.pdf"
     if plain not in urls:
         urls.append(plain)
     return urls
 
 
-def _fetch(url: str) -> tuple[int | None, bytes | None, str]:
-    time.sleep(random.uniform(*PAUSE_SECONDS))
+def next_day_utc(now: datetime | None = None) -> str:
+    """The start of tomorrow in India, in UTC: a GR tried today waits for it."""
+    now = (now or datetime.now(timezone.utc)).astimezone(IST)
+    tomorrow = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return tomorrow.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _fetch(url: str, settings: Settings) -> tuple[int | None, bytes | None, str]:
+    time.sleep(random.uniform(*settings.pause_seconds))
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/pdf,*/*"})
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+        with urllib.request.urlopen(request, timeout=settings.timeout_seconds) as response:
             return int(getattr(response, "status", 200)), response.read(), ""
     except urllib.error.HTTPError as exc:
         return int(exc.code), None, f"http {exc.code}"
@@ -59,8 +67,34 @@ def _fetch(url: str) -> tuple[int | None, bytes | None, str]:
         return None, None, f"{type(exc).__name__}: {exc}"
 
 
-def select(store: InfoStore, pdfs_root: Path, since: str, retry: bool) -> list[str]:
-    now = now_utc()
+def _one_go(source_url: str, key: str, settings: Settings) -> tuple[int | None, bytes | None, str, str]:
+    status, content, error, fetched = None, None, "", ""
+    for url in candidate_urls(source_url, key):
+        status, content, error = _fetch(url, settings)
+        fetched = url
+        if status != 404:
+            break
+    return status, content, error, fetched
+
+
+def first_look(content: bytes) -> str:
+    """'empty', 'corrupt', or '' (a PDF by its first bytes; pdfinfo decides whether it is valid)."""
+    if len(content) == 0:
+        return "empty"
+    if content[:5] != b"%PDF-":
+        return "corrupt"
+    return ""
+
+
+def pdf_path(pdfs_root: Path, url: dict, key: str) -> Path:
+    """Always ``<record_key>.pdf``, whatever the URL's name holds (dots, '…', spaces, Devanagari)."""
+    if not is_record_key(key):
+        raise ValueError(f"record_key {key!r} is not all digits")
+    return pdfs_root / url["department_code"] / partition_month(url["gr_date"]) / f"{key}.pdf"
+
+
+def select(store: InfoStore, pdfs_root: Path, since: str, limit: int, now: str | None = None) -> list[str]:
+    now = now or now_utc()
     chosen = []
     for key, url in store.rows["urlinfos"].items():
         if (url.get("gr_date") or "") < since:
@@ -68,27 +102,26 @@ def select(store: InfoStore, pdfs_root: Path, since: str, retry: bool) -> list[s
         if store.get("hfinfos", key)["status"] == "success":
             continue
         dl = store.get("downloadinfos", key)
-        path = pdfs_root / url["department_code"] / partition_month(url["gr_date"]) / f"{key}.pdf"
-        if dl["status"] == "success" and path.exists():
+        if dl["status"] == "success" and pdf_path(pdfs_root, url, key).exists():
             continue
-        if not retry:
-            if dl.get("attempts", 0) >= MAX_ATTEMPTS:
-                continue
-            if dl.get("next_attempt_after_utc") and dl["next_attempt_after_utc"] > now:
-                continue
+        if dl.get("attempts", 0) >= limit:
+            continue
+        if dl.get("next_attempt_after_utc") and dl["next_attempt_after_utc"] > now:
+            continue
         chosen.append(key)
     chosen.sort(key=lambda k: (store.get("urlinfos", k)["gr_date"], k), reverse=True)
     return chosen
 
 
-def run(infos_root: Path, pdfs_root: Path, since: str, max_records: int = 0, budget_seconds: float = 0,
-        retry: bool = False, dry_run: bool = False) -> Counter:
+def run(infos_root: Path, pdfs_root: Path, settings: Settings, since: str, max_records: int = 0,
+        budget_seconds: float = 0, max_attempts: int = 0, dry_run: bool = False) -> Counter:
     store = InfoStore(infos_root).load(kinds=("urlinfos", "downloadinfos", "hfinfos"))
-    keys = select(store, pdfs_root, since, retry)
+    limit = settings.attempts("download", max_attempts)
+    keys = select(store, pdfs_root, since, limit)
     if max_records:
         keys = keys[:max_records]
     counts: Counter = Counter(selected=len(keys))
-    print(f"download: {len(keys)} GRs from {since}, newest first", flush=True)
+    print(f"download: {len(keys)} GRs from {since}, newest first, fewer than {limit} tries", flush=True)
     if dry_run:
         return counts
 
@@ -100,45 +133,48 @@ def run(infos_root: Path, pdfs_root: Path, since: str, max_records: int = 0, bud
             break
         url = store.get("urlinfos", key)
         dl = store.get("downloadinfos", key)
-        dest = pdfs_root / url["department_code"] / partition_month(url["gr_date"]) / f"{key}.pdf"
-        status, content, error, fetched = None, None, "", ""
-        for candidate in candidate_urls(url.get("source_url", ""), key):
-            status, content, error = _fetch(candidate)
-            fetched = candidate
-            if status != 404:
-                break
+        dest = pdf_path(pdfs_root, url, key)
+
+        status, content, error, fetched = _one_go(url.get("source_url", ""), key, settings)
+        if not (status == 200 and content is not None):
+            time.sleep(settings.second_go_pause_seconds)
+            status, content, error, fetched = _one_go(url.get("source_url", ""), key, settings)
+
         ts = now_utc()
-        dl["attempts"] = dl.get("attempts", 0) + 1
-        dl.update(http_status=status, url_fetched=fetched, updated_at_utc=ts)
-        if content is not None and status == 200 and content[:5] == b"%PDF-" and len(content) >= MIN_PDF_BYTES:
+        dl.update(attempts=dl.get("attempts", 0) + 1, http_status=status, url_fetched=fetched,
+                  next_attempt_after_utc=None, updated_at_utc=ts, source="gr.maharashtra.gov.in")
+        dl.pop("sha256", None)
+        problem = first_look(content) if status == 200 and content is not None else ""
+        if status == 200 and content is not None:
+            dl.update(size=len(content), sha1=sha1_b32_bytes(content), downloaded_at_utc=ts)
             dest.parent.mkdir(parents=True, exist_ok=True)
-            part = dest.with_name(dest.name + ".part")
+            target = dest.with_name(f"{key}.invalid.pdf") if problem else dest
+            part = target.with_name(target.name + ".part")
             part.write_bytes(content)
-            part.replace(dest)
-            dl.update(status="success", error="", size=len(content), sha256=hashlib.sha256(content).hexdigest(),
-                      downloaded_at_utc=ts, next_attempt_after_utc=None, source="gr.maharashtra.gov.in")
+            part.replace(target)
+        if status == 200 and content is not None and not problem:
+            dl.update(status="success", error="", pdf_check=None)
             dl.pop("note", None)
             counts["downloaded"] += 1
-            counts[f"downloaded {url['department_code']}"] += 1
             failures_in_a_row = 0
             outcome = f"ok {len(content) // 1024} KB"
         else:
-            if content is not None and status == 200:
-                error = f"not a PDF ({len(content)} bytes, starts {content[:8]!r})"
-            hours = BACKOFF_HOURS[min(dl["attempts"], len(BACKOFF_HOURS)) - 1]
-            dl.update(status="failed", error=error,
-                      next_attempt_after_utc=(datetime.now(timezone.utc) + timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+            if problem:
+                error = problem
+                dl["pdf_check"] = problem
+            dl.update(status="failed", error=error, next_attempt_after_utc=next_day_utc())
             counts["failed"] += 1
-            counts[f"failed: {error.split(' (')[0][:40]}"] += 1
-            failures_in_a_row = 0 if status == 404 else failures_in_a_row + 1
+            counts[f"failed: {error[:40]}"] += 1
+            failures_in_a_row = 0 if status in (200, 404) else failures_in_a_row + 1
             outcome = f"failed: {error}"
         store.put("downloadinfos", dl)
-        print(f"[{done}/{len(keys)}] {url['gr_date']} {url['department_code']} {key}: {outcome}", flush=True)
+        print(f"[{done}/{len(keys)}] {url['gr_date']} {url['department_code']} {key}: {outcome} "
+              f"(try {dl['attempts']} of {limit})", flush=True)
         if done % SAVE_EVERY == 0:
             store.save()
-        if failures_in_a_row >= CIRCUIT_BREAKER:
-            counts["stopped: the site failed 10 times in a row"] += 1
-            print("download: the site failed 10 times in a row; stopping (run again later)", flush=True)
+        if failures_in_a_row >= settings.circuit_breaker:
+            counts["stopped: the site failed in a row"] += 1
+            print(f"download: the site failed {failures_in_a_row} times in a row; stopping (run again later)", flush=True)
             break
     counts["files written"] = store.save()
     return counts

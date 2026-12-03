@@ -1,0 +1,63 @@
+# Settings a person changes. Read by every program; SPEC.md §7.5.
+# Each value says what it counts, what happens at its limit, and how to change it for one run only.
+
+# --- Tries -----------------------------------------------------------------------------------------------------
+# A try is one attempt on one day. A GR is tried at most once a day by each program, so 10 tries take at least 10
+# days, and a day the site or service is down costs each GR one try. Every try counts, whatever went wrong.
+# At the limit, no job tries the GR again for that service, and `make check` lists it under "past the limit".
+# To try such GRs again for one run, without changing this file:
+#     make download MAX_ATTEMPTS=13        (every GR with fewer than 13 tries is tried)
+# Change a value here only to change it for good.
+
+# Downloads from the GR site (SPEC.md §5.3). One try = the URL as listed, then the plain <code>.pdf on a 404, and,
+# if that fails, one second go after `second_go_pause_seconds`. An empty or corrupt file is a failed try.
+download_attempts: 10
+
+# Save Page Now requests to the Wayback Machine (SPEC.md §5.5). A GR already captured is not sent again.
+wayback_attempts: 5
+
+# Uploads to archive.org (SPEC.md §5.6): creating the item, or adding the Wayback URL, or replacing a bad file.
+archive_attempts: 3
+
+# --- Being gentle with the sites -------------------------------------------------------------------------------
+# A random pause between these two numbers of seconds before every request to the GR site (a download, a click on
+# Next). Do not lower the minimum below 1.
+pause_seconds: [1, 4]
+
+# The pause before a download's second go, within the same try.
+second_go_pause_seconds: 30
+
+# A program that meets this many failures in a row takes the service as down: it stops, records it in its log,
+# and lets the job's next steps run. The next run starts afresh. Failures counted: anything but a 404.
+circuit_breaker: 10
+
+# Seconds a request may take before it is abandoned (and counted as a failure).
+timeout_seconds: 60
+
+# --- Windows ---------------------------------------------------------------------------------------------------
+# The daily job crawls and downloads the GRs of the last `daily_days` days; the weekly job those of the last
+# `weekly_days`. Stage runs by hand give their own window with SINCE=YYYY-MM-DD.
+daily_days: 7
+weekly_days: 60
+
+# --- Jobs ------------------------------------------------------------------------------------------------------
+# GitHub Actions artifacts that carry the PDFs between jobs (SPEC.md §8.3) are deleted as soon as their PDFs are on
+# HuggingFace and archive.org; this is only the safety net, in days, if a deletion is missed.
+artifact_retention_days: 14
+
+# --- Fonts -----------------------------------------------------------------------------------------------------
+# Font families with an old 8-bit (pre-Unicode) encoding: their text extracts as wrong letters, so a GR set in one
+# needs OCR or a converter. `check` and the reports match each pdfinfo font name against these, case ignored and the
+# subset prefix (`ABCDEE+`) dropped; a name matches when it starts with an entry. pdfium does not give a font's
+# type, so this list is how 8-bit fonts are found (SPEC.md §6.1). Add a family when a GR shows one.
+legacy_fonts:
+  - "DV-TT"            # C-DAC's DV-TT family (DV-TTSurekh, DV-TTYogesh...): 8-bit TrueType
+  - "Kruti Dev"
+  - "Shivaji"
+  - "Shree-Dev"
+  - "Akruti"
+  - "APS-DV"
+  - "Chanakya"
+  - "Walkman-Chanakya"
+  # To check before listing: "DVOT-" (DVOT-SurekhMR, DVOT-YogeshMR) is Modular InfoTech's OpenType family. The old
+  # pdfinfos called it TrueType, but in GR 202409021116000503 its text extracts as proper Devanagari.

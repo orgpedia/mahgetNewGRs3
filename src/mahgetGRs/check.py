@@ -12,9 +12,12 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from mahgetGRs.lib.depts import Depts
-from mahgetGRs.lib.infos import KINDS, STATUS_KINDS, STATUSES, UNKNOWN, InfoStore, partition_month
+import re
+
+from mahgetGRs.lib.infos import KINDS, STATUS_KINDS, STATUSES, UNKNOWN, InfoStore, is_record_key, partition_month
 from mahgetGRs.onetime.import_mah2024 import pdf_path
 
+PDF_NAME_RE = re.compile(r"^\d+(\.invalid)?\.pdf$")
 COLUMNS = ("listed", "on_hf", "here", "missing", "on_archive", "on_wayback")
 
 
@@ -30,7 +33,7 @@ def where_is_pdf(store: InfoStore, key: str, pdfs_root: Path) -> str:
 
 
 def run(infos_root: Path, pdfs_root: Path, depts: Depts, since: str) -> tuple[list[str], str]:
-    store = InfoStore(infos_root).load()
+    store = InfoStore(infos_root).load(strict=False)
     problems: list[str] = []
     keys = store.keys()
 
@@ -45,6 +48,12 @@ def run(infos_root: Path, pdfs_root: Path, depts: Depts, since: str) -> tuple[li
     unknown_codes = Counter(store.where[k][0] for k in keys if store.where[k][0] not in depts.entries)
     if unknown_codes:
         problems.append(f"GRs under no known department: {dict(unknown_codes)}")
+    not_digits = [k for k in keys if not is_record_key(k)]
+    if not_digits:
+        problems.append(f"{len(not_digits)} record_keys not all digits (e.g. {not_digits[0]})")
+    misnamed = [p for p in pdfs_root.rglob("*") if p.is_file() and not PDF_NAME_RE.match(p.name)]
+    if misnamed:
+        problems.append(f"{len(misnamed)} files in {pdfs_root} not named <record_key>.pdf (e.g. {misnamed[0].name})")
     lost = [k for k in keys if store.get("downloadinfos", k)["status"] == "success"
             and store.get("hfinfos", k)["status"] != "success"
             and where_is_pdf(store, k, pdfs_root) == "missing"]

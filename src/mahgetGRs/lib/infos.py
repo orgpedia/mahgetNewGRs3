@@ -6,6 +6,7 @@ A file per department, kind and year: ``<root>/<dept>/<kind>/<YYYY>.jsonl``, one
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -21,6 +22,7 @@ UNKNOWN = "unknown"
 
 LONG_DIGITS_RE = re.compile(r"\d{16,22}")
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+RECORD_KEY_RE = re.compile(r"^\d+$")
 
 
 def now_utc() -> str:
@@ -34,6 +36,32 @@ def record_key_from(code: str | None, url: str | None = None) -> str:
         if match:
             return match.group(0)
     return ""
+
+
+def is_record_key(key: str | None) -> bool:
+    """A record_key is digits only (SPEC.md §5.2): the PDF is always ``<record_key>.pdf``."""
+    return bool(key and RECORD_KEY_RE.match(key))
+
+
+def make_record_key(code: str | None, url: str | None = None, gr_date: str | None = None) -> str:
+    """The GR's record_key, digits only (SPEC.md §5.2).
+
+    The 16 to 22 digits of its unique code, else of its PDF's URL; else the code itself when it is all digits (a few
+    old GRs have 8 or 15, ``19690821``); else, for the few codes that are not digits at all (``rkvy``,
+    ``GR_19.11``), 18 digits made from them: the GR date's ``YYYYMMDD`` and 10 digits of the code's SHA-1, so the
+    same code always gives the same key.
+    """
+    found = record_key_from(code, url)
+    if found:
+        return found
+    code = (code or "").strip()
+    if not code:
+        return ""
+    if RECORD_KEY_RE.match(code):
+        return code
+    date = (gr_date or "").replace("-", "")
+    date = date if len(date) == 8 and date.isdigit() else "00000000"
+    return date + f"{int(hashlib.sha1(code.encode('utf-8')).hexdigest(), 16) % 10**10:010d}"
 
 
 def parse_gr_date(text: str | None) -> str:
@@ -98,7 +126,8 @@ class InfoStore:
         return any(True for _ in self.files())
 
     # -- reading
-    def load(self, kinds: Iterable[str] = KINDS, depts: set[str] | None = None, years: set[str] | None = None) -> "InfoStore":
+    def load(self, kinds: Iterable[str] = KINDS, depts: set[str] | None = None, years: set[str] | None = None,
+             strict: bool = True) -> "InfoStore":
         for dept, kind, year, path in self.files(kinds):
             if (depts and dept not in depts) or (years and year not in years):
                 continue
@@ -109,6 +138,8 @@ class InfoStore:
                 key = row.get("record_key")
                 if not key:
                     raise InfoError(f"{path}:{line_no}: no record_key")
+                if strict and not is_record_key(key):
+                    raise InfoError(f"{path}:{line_no}: record_key {key!r} is not all digits")
                 if key in self.rows[kind]:
                     raise InfoError(f"{path}:{line_no}: {key} twice in {kind}")
                 self.rows[kind][key] = row
@@ -127,6 +158,8 @@ class InfoStore:
     # -- writing
     def put(self, kind: str, row: dict, dept: str | None = None, year: str | None = None) -> None:
         key = row["record_key"]
+        if not is_record_key(key):
+            raise InfoError(f"record_key {key!r} is not all digits")
         if key in self.where:
             if dept is not None and (dept, year) != self.where[key]:
                 raise InfoError(f"{key}: in {self.where[key]}, not {(dept, year)}")
@@ -137,6 +170,21 @@ class InfoStore:
             self.where[key] = (dept, year)
         self.rows[kind][key] = row
         self._dirty.add((dept, kind, year))
+
+    def rename(self, old: str, new: str) -> None:
+        """Give a GR a new record_key in every kind, in the same department and year."""
+        if not is_record_key(new):
+            raise InfoError(f"record_key {new!r} is not all digits")
+        if new in self.where:
+            raise InfoError(f"{new} is already a record_key")
+        dept, year = self.where.pop(old)
+        self.where[new] = (dept, year)
+        for kind in KINDS:
+            row = self.rows[kind].pop(old, None)
+            if row is not None:
+                row["record_key"] = new
+                self.rows[kind][new] = row
+                self._dirty.add((dept, kind, year))
 
     def save(self) -> int:
         """Write every file changed since the last save; returns how many files were written."""

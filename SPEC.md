@@ -1,6 +1,9 @@
 # mahgetNewGRs3: the Maharashtra GR crawler
 
-**Version:** 0.11 (December 3, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
+**Version:** 0.14 (December 3, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
+0.14: `record_key` digits only, and a PDF always named `<record_key>.pdf`; the six 2012 GRs with names for codes given digit keys (§5.2).
+0.13: stage 1b a department at a time, its whole index written at once (§10).
+0.12: the stages in a new order: the infos fully in order (1a here, 1b HuggingFace) before the crawl and the jobs (§10).
 0.11: pdfinfo with pypdfium2 only; `fonts[].type` dropped, 8-bit fonts spotted by name (§6.1).
 0.10: pdfinfos in a new, smaller shape: pages, words, pages with images and with large images, fonts as a list
 (§6.1).
@@ -261,6 +264,30 @@ come quickly over known pages. One request at a time, a pause between them (`set
 
 ### 5.2 `parse` and `register`
 
+**`record_key` is digits only,** and a PDF here is always `<record_key>.pdf` (or `<record_key>.invalid.pdf`),
+whatever the URL's file name holds: trailing dots (`<code>....pdf`), `…` (`%E2%80%A6`), spaces, Devanagari. The key
+is, in order: the 16 to 22 digits of the GR's unique code, else of its PDF's URL; else the code itself when it is all
+digits (six old GRs have 8 or 15, such as `19690821`, the site's own file names); else, for a code that is a name,
+18 digits made from it: the GR date's `YYYYMMDD` and 10 digits of the code's SHA-1, the same every time.
+`unique_code` keeps the portal's code as it is. `InfoStore` refuses a key that is not all digits, `download` names
+files only by key, and `check` reports any file in `import/pdfs/` named otherwise.
+
+**The six GRs of 2012 whose codes are names** (`make rekey_nondigit`, December 3; `former_record_key` keeps the old
+key):
+
+| Portal's code | record_key | Department, GR date |
+|---|---|---|
+| `rkvy` | `201211208936731625` | mahagri, 2012-11-20 |
+| `ucode_422fd103b2e591a71fa8` | `201211192803342040` | mahfin, 2012-11-19 |
+| `ucode_efea6ec85db6569c70d4` | `201211084893115282` | mahfin, 2012-11-08 |
+| `GR_19.11` | `201211192067024520` | mahhea, 2012-11-19 |
+| `Gr_13` | `201211091876595657` | mahplan, 2012-11-09 |
+| `Mregs-clerk_in_Panchat_Samiti` | `201205154727041526` | mahplan, 2012-05-15 |
+
+Their PDFs are in their zips on HuggingFace under the old names (`rkvy.pdf`): `hfinfo` finds such a member through
+`unique_code`, and hfinfos' `member` gives the name in the zip. Renaming the six members (rewriting five zips) is
+open, with the other exceptions of stage 1b (§10).
+
 `parse` reads each saved page into `rows.jsonl`: `unique_code` (the 16 to 22 digits in the PDF's URL, as now),
 `title`, `department_listed` (the name as the row shows it), `gr_date`, `source_url`, `page`, `position`.
 
@@ -337,7 +364,8 @@ A PDF downloaded and not yet read waits for `pdfinfo`; it is never pushed unread
    stay, hfinfo is not `success`, and the job keeps them in its artifact (§8.3) for the next run to push.
 
 **The byte index, `pdfs/<dept>/<dept>_index.tsv`:** one per department, beside `<dept>_files.txt`, written in the
-same commit. A line a PDF:
+same commit. It is written whole, from all the department's zips at once: first in stage 1b, then by every `pack`
+(which has the department's zips, or their member lists, to hand). A line a PDF:
 
 ```
 zip                         member                     start     end       size    sha1
@@ -593,20 +621,25 @@ again. The 10 GRs of `unknown` are given their department by their listed name (
 dropped; urlinfos and pdfinfos copied as they are. Checked: 172,210 records in each kind, hfinfo `success` = the files
 lists' 153,571 (§7.4). The old `uploadinfos` left on the dataset as they were (D2).
 
-## 10. The stages: June 1, 2025 to the daily job
+## 10. The stages: setup, to the daily job
 
-All on the Mac until stage 4. The dataset is only read (the files lists and the old infos, to know what is there)
-until stage 3.
+Decided December 3: the infos are put fully in order before the daily job starts, not left to the weekly job; only
+the Wayback Machine and archive.org are backfilled slowly. The dataset is only read until HuggingFace is written in
+stage 3.
 
-| Stage | Make | Does | Done when |
+| Stage | Does | Runs | Done when |
 |---|---|---|---|
-| 0 | `make stage0` | the old records in the six kinds, the PDFs `mah2024` has (§9); a person reviews `logs/check-stage0.md` | §9's counts; no problem in the check |
-| 1 | `make stage1 SINCE=2025-06-01` | after `old_infos` and `old_mahgetgr`: the listing crawled from today back to October 1, 2026 (`STOP_KNOWN=0`; about 2,000 GRs, 200 pages), then on to June 1, 2025 only if the counts of §2.1 call for it; every GR not on HuggingFace and not here downloaded into `import/pdfs/<dept>/<YYYY-MM>/`; their PDF info. Run again every day or two while the later stages wait, so nothing published meanwhile is missed | each department's count by month: listed = downloaded or on HuggingFace; the counts for June 2025 to February 2026 match the old records' |
-| 2 | `make stage2 SINCE=2025-06-01` | every GR of the window put on the Wayback Machine, then archive.org (with its Wayback URL where there is one, §5.6; the PDFs already on HuggingFace from their zips, §5.7) | waybackinfo and archiveinfo `success` (or past their thresholds, listed) for every GR of stage 1 |
-| 3 | `make stage3` | once the departments are ready: the PDFs into their month zips and files lists, the six kinds of infos to the dataset; the local PDFs removed as each month is pushed | §7.4 in full: HuggingFace, archive.org and the Wayback Machine agree with the infos |
-| 4 | the workflows | the daily and weekly jobs switched on (§8) | |
+| 0 | `make stage0`: the old records in the six kinds, the PDFs `mah2024` has (§9); `make pull` and `hfinfo`; `make download` of the window's missing PDFs | done, December 2 and 3 | no problem in the check; 1,364 downloaded, 6 failed (404) |
+| **1a** | **The PDFs here, in order:** `config/settings.yml`; `pdfinfo` (§6.1) over every PDF here, which sorts them valid, empty or corrupt; `download` brought to §5.3; SHA-1 in base32 for every PDF here and in place of the old hex ones (§6) | here, offline | every PDF here has downloadinfo `success` with `pdf_check` and `sha1`, and a pdfinfo in the new shape; the rest `.invalid.pdf`; committed |
+| **1b** | **The PDFs on HuggingFace, in order, a department at a time:** all the department's zips downloaded together (`hf download --include "pdfs/<dept>/*"`); for every member its SHA-1 (checked against the old ones), its byte range and its pdfinfo; the department's whole `<dept>_index.tsv` written at once, complete; then its zips deleted before the next department. Largest first is not needed: about 138 GB in all, the largest department 11.4 GB (General Administration), the median 4 GB, against 374 GB free on the Mac (December 3). A department finished is recorded, so a stopped run goes on with the next | the Mac, or here with HuggingFace allowed; read only | every GR on HuggingFace has hfinfo `sha1`, a pdfinfo in the new shape and a line in its department's index; committed |
+| 2 | **The crawl from October 1, 2026:** `crawl.py` and `parse.py` (§5.1), a trial of 2 or 3 pages, then the crawl to October 1; `register`, `download`, `pdfinfo` of the new GRs | the Mac | each department's count by month from October 2026: listed = downloaded |
+| 3 | **All five kinds in order:** the window's GRs on the Wayback Machine and archive.org (`wayback.py`, `archive.py`); the PDFs here pushed to HuggingFace when the departments are ready (`pack`, `push`) | the Mac | §7.4 in full for June 1, 2025 on |
+| 4 | **The jobs:** daily and weekly switched on (§8); the Wayback Machine and archive.org for GRs before June 2025 backfilled by the weekly job, newest first | GitHub Actions | |
 
-About 15,000 PDFs (5 GB) are kept on the Mac through stages 1 to 3, with the infos (D1).
+Open (to decide before the stage named): the 14,522 GRs before June 2025 never downloaded, tried in stage 1 or left
+to the jobs; a corrupt PDF found in a zip in 1b, its member replaced or only listed; the six members named by the
+portal's code (`rkvy.pdf`, §5.2) renamed `<record_key>.pdf` in 1b or left; the byte indexes uploaded in 1b or with
+the PDFs in stage 3.
 
 ## 11. Decisions
 
@@ -623,33 +656,6 @@ About 15,000 PDFs (5 GB) are kept on the Mac through stages 1 to 3, with the inf
 | D10 | The byte index | Decided December 3: one file a department, `<dept>_index.tsv`, beside the files list (§5.4) |
 | D5 | The 18,639 old GRs with no PDF on the dataset | After stage 3: `register` takes them from the old infos into `pdfs.txt`; downloaded from the GR site; a GR it no longer serves listed for a person |
 
-## 12. Next steps (December 2)
+## 12. Next steps
 
-`mah2024` is finishing its downloads; then, in order:
-
-### First: the PDFs brought in, the records committed, HuggingFace confirmed
-1. `make old_mah2024`: the PDFs `mah2024` added since stage 0 copied into `import/pdfs/`.
-2. The first commit: the code, `config/`, `import/infos/` (the records), `SPEC.md`. `import/pdfs/` and `import/crawl/`
-   are ignored.
-3. `make pull`, the files lists only (`hf download --include "pdfs/*/*_files.txt"`, 34 small files, no zip), and
-   `hfinfo`: a GR is on HuggingFace when its month's files list names it, whatever the old records say (the 6
-   without a path settled).
-4. `make check`: the true gap up to October 2, 2026, for a person to review; the records committed again.
-
-### Second: the gap filled from the GR site
-1. `download.py` (§5.3): the GRs `make check` lists as missing, from the GR site only; resumable; on the Mac.
-2. `pdfinfo.py`: every PDF here read (pages, images, fonts, language), as `mahgetNewGRs`'s `pdf_info_job.py` did.
-3. `make check`: done when no GR of June 1, 2025 to October 2, 2026 is missing but those the site no longer
-   serves, listed for a person. The records committed.
-
-### Third: the crawl, today back to October 1, 2026
-1. `crawl.py` and `parse.py` (§5.1, §5.2), from `mahgetGR`'s `fetch_date_site.py`: the default listing and Next,
-   no date fields; `parse.py` tested on `mahgetGR`'s saved pages.
-2. A trial of 2 or 3 pages: the listing starts at today's GRs, its department names are in `names_listed`.
-3. The crawl to October 1 (about 2,000 GRs, 200 pages), `register`, `download` and `pdfinfo` of the new GRs; the
-   records committed.
-
-### Later
-The long crawl to June 1, 2025, pages only, to confirm nothing is missing; `wayback` and `archive` for the GRs
-without them (stage 2); the push to HuggingFace when the departments are ready (stage 3); the daily and weekly jobs.
-
+The stages of §10, from 1a. Stage 0 is done.

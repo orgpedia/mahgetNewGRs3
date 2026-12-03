@@ -14,7 +14,9 @@ from collections import Counter
 from pathlib import Path
 
 from mahgetGRs.lib.depts import Depts
-from mahgetGRs.lib.infos import UNKNOWN, InfoError, InfoStore, new_status_row, partition_year
+from mahgetGRs.lib.infos import (
+    UNKNOWN, InfoError, InfoStore, is_record_key, make_record_key, new_status_row, partition_year,
+)
 
 OLD_HF_PATH_RE = re.compile(r"pdfs/([A-Za-z0-9_]+)/(\d{4}-\d{2}|unknown)/(\d+)\.pdf$")
 
@@ -41,8 +43,9 @@ def run(old_repo: Path, infos_root: Path, depts: Depts, force: bool = False) -> 
     urls, uploads, pdfs = _read(old / "urlinfos"), _read(old / "uploadinfos"), _read(old / "pdfinfos")
     counts: Counter = Counter(records=len(urls))
 
-    for key, u in urls.items():
-        up = uploads.get(key, {})
+    for old_key, u in urls.items():
+        up = uploads.get(old_key, {})
+        key = old_key if is_record_key(old_key) else make_record_key(old_key, u.get("source_url"), u.get("gr_date"))
         updated = up.get("updated_at_utc") or u.get("updated_at_utc")
         dept = u.get("department_code") or UNKNOWN
         if dept not in depts.entries:
@@ -57,7 +60,8 @@ def run(old_repo: Path, infos_root: Path, depts: Depts, force: bool = False) -> 
 
         store.put("urlinfos", {
             "record_key": key,
-            "unique_code": u.get("unique_code") or key,
+            "unique_code": u.get("unique_code") or old_key,
+            **({"former_record_key": old_key} if key != old_key else {}),
             "title": u.get("title", ""),
             "department_listed": u.get("department_name", ""),
             "department_code": dept,
@@ -124,7 +128,8 @@ def run(old_repo: Path, infos_root: Path, depts: Depts, force: bool = False) -> 
         store.put("archiveinfos", ar)
 
         # pdfinfos: as they were, with the fields every kind has
-        pdf = dict(pdfs.get(key) or new_status_row(key, "not_attempted", updated))
+        pdf = dict(pdfs.get(old_key) or new_status_row(key, "not_attempted", updated))
+        pdf["record_key"] = key
         pdf.setdefault("attempts", 0)
         pdf.setdefault("error", "")
         pdf.setdefault("next_attempt_after_utc", None)

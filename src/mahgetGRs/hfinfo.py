@@ -13,7 +13,7 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from mahgetGRs.lib.infos import UNKNOWN, InfoStore, now_utc, partition_month
+from mahgetGRs.lib.infos import UNKNOWN, InfoStore, is_record_key, now_utc, partition_month
 
 LINE_RE = re.compile(r"^(\d{4}-\d{2}|unknown)/([^/]+)\.pdf$")  # a few 2012 codes are not digits (rkvy, GR_19.11)
 
@@ -46,13 +46,19 @@ def run(lfs_root: Path, infos_root: Path, pdfs_root: Path | None = None) -> Coun
     if not counts["files lists"]:
         raise SystemExit(f"no files lists under {lfs_root}/pdfs/: run `make pull` first")
     store = InfoStore(infos_root).load(kinds=("urlinfos", "hfinfos", "downloadinfos"))
+    by_code = {u.get("unique_code"): k for k, u in store.rows["urlinfos"].items() if u.get("unique_code") != k}
     ts = now_utc()
-    for key, (dept, month) in listed.items():
+    found: set[str] = set()
+    for name, (dept, month) in listed.items():
+        key = name if is_record_key(name) else by_code.get(name, name)
+        if key != name:
+            counts["member named by the portal's code, not the record_key"] += 1
+        found.add(key)
         hf = store.get("hfinfos", key)
         if hf is None:
             counts["listed, not in the infos"] += 1
             continue
-        path, member = f"pdfs/{dept}/{month}.zip", f"{key}.pdf"
+        path, member = f"pdfs/{dept}/{month}.zip", f"{name}.pdf"
         if dept != store.where[key][0]:
             counts["in another department's zip"] += 1
         if hf["status"] == "success" and hf.get("path") == path and hf.get("member") == member:
@@ -67,7 +73,7 @@ def run(lfs_root: Path, infos_root: Path, pdfs_root: Path | None = None) -> Coun
             dl.update(status="success", error="", note="set from hf: the PDF is on HuggingFace", updated_at_utc=ts)
             store.put("downloadinfos", dl)
     for key, hf in store.rows["hfinfos"].items():
-        if hf["status"] == "success" and key not in listed:
+        if hf["status"] == "success" and key not in found:
             if (hf.get("path") or "").startswith(f"pdfs/{UNKNOWN}/"):
                 counts["loose in pdfs/unknown/: left as is"] += 1
                 continue

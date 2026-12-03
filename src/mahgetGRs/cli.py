@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from mahgetGRs.lib.depts import Depts
+from mahgetGRs.lib.settings import load_settings
 
 
 def _print_counts(title: str, counts) -> None:
@@ -34,15 +35,26 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--mah2024", required=True, type=Path)
     p.add_argument("--budget", type=float, default=0, help="seconds; stop starting copies after them (0: no limit)")
 
+    p = sub.add_parser("rekey_nondigit", help="digits-only record_keys for the GRs whose key is a name (once)")
+
+    p = sub.add_parser("convert_hashes", help="SHA-1 in base32 everywhere (once)")
+    p.add_argument("--dept", action="append", help="only these departments' downloadinfos (repeatable)")
+
     p = sub.add_parser("hfinfo", help="hfinfos from the dataset's files lists (after make pull)")
     p.add_argument("--lfs", default="LFS/mahGRs", type=Path)
 
-    p = sub.add_parser("download", help="the missing PDFs from the GR site, newest first (1-4 s between requests)")
+    p = sub.add_parser("download", help="the missing PDFs from the GR site, a try a GR a day, newest first")
     p.add_argument("--since", default="2025-06-01")
     p.add_argument("--max", type=int, default=0, help="at most this many GRs (0: all)")
     p.add_argument("--budget", type=float, default=0, help="seconds; no new GR started after them (0: no limit)")
-    p.add_argument("--retry", action="store_true", help="also GRs past their attempts or waiting their back-off")
+    p.add_argument("--max-attempts", type=int, default=0, help="this run's limit of tries (0: config/settings.yml's)")
     p.add_argument("--dry-run", action="store_true", help="only count what would be fetched")
+
+    p = sub.add_parser("pdfinfo", help="measure the PDFs here (pypdfium2): the check before the push")
+    p.add_argument("--since", default="")
+    p.add_argument("--max", type=int, default=0)
+    p.add_argument("--budget", type=float, default=0)
+    p.add_argument("--force", action="store_true", help="measure again PDFs already measured")
 
     p = sub.add_parser("check", help="the infos checked; a report of where the PDFs are")
     p.add_argument("--since", default="2025-06-01")
@@ -61,12 +73,22 @@ def main(argv: list[str] | None = None) -> int:
     elif args.program == "old_mah2024":
         from mahgetGRs.onetime import import_mah2024
         _print_counts("old_mah2024", import_mah2024.run(args.mah2024, infos, pdfs, args.budget))
+    elif args.program == "rekey_nondigit":
+        from mahgetGRs.onetime import rekey_nondigit
+        _print_counts("rekey_nondigit", rekey_nondigit.run(infos))
+    elif args.program == "convert_hashes":
+        from mahgetGRs.onetime import convert_hashes
+        _print_counts("convert_hashes", convert_hashes.run(infos, pdfs, set(args.dept) if args.dept else None))
     elif args.program == "hfinfo":
         from mahgetGRs import hfinfo
         _print_counts("hfinfo", hfinfo.run(args.lfs, infos, pdfs))
     elif args.program == "download":
         from mahgetGRs import download
-        _print_counts("download", download.run(infos, pdfs, args.since, args.max, args.budget, args.retry, args.dry_run))
+        _print_counts("download", download.run(infos, pdfs, load_settings(args.config), args.since, args.max,
+                                                args.budget, args.max_attempts, args.dry_run))
+    elif args.program == "pdfinfo":
+        from mahgetGRs import pdfinfo
+        _print_counts("pdfinfo", pdfinfo.run(infos, pdfs, args.since, args.max, args.budget, args.force))
     elif args.program == "check":
         from mahgetGRs import check
         problems, report = check.run(infos, pdfs, depts, args.since)

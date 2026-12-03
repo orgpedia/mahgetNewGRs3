@@ -1,7 +1,15 @@
+from datetime import datetime, timezone
+
 from mahgetGRs import download
 from mahgetGRs.lib.infos import InfoStore, new_status_row
+from mahgetGRs.lib.settings import Settings
 
-BASE = "https://gr.maharashtra.gov.in/Site/Upload/Government%20Resolutions/English/"
+BASE = download.SITE
+QUICK = Settings(pause_seconds=(1.0, 1.0), second_go_pause_seconds=0)
+
+
+def _no_sleep(monkeypatch):
+    monkeypatch.setattr(download.time, "sleep", lambda s: None)
 
 
 def test_candidate_urls():
@@ -12,49 +20,69 @@ def test_candidate_urls():
     assert download.candidate_urls("", key) == [f"{BASE}{key}.pdf"]
 
 
-def _gr(store, key, gr_date, hf="not_attempted", dl="not_attempted"):
+def test_next_day_is_midnight_in_india():
+    # 21:47 IST on December 3 → 00:00 IST December 4 = 18:30 UTC December 3
+    now = datetime(2026, 12, 3, 16, 17, tzinfo=timezone.utc)
+    assert download.next_day_utc(now) == "2026-12-03T18:30:00Z"
+
+
+def _gr(store, key, gr_date, hf="not_attempted", dl="not_attempted", attempts=0):
     store.put("urlinfos", {"record_key": key, "department_code": "mahfin", "gr_date": gr_date,
                            "source_url": f"{BASE}{key}.pdf"}, "mahfin", gr_date[:4])
     store.put("hfinfos", new_status_row(key, hf))
-    store.put("downloadinfos", new_status_row(key, dl))
+    row = new_status_row(key, dl)
+    row["attempts"] = attempts
+    store.put("downloadinfos", row)
 
 
-def test_run_downloads_newest_first_and_records(tmp_path, monkeypatch):
+def test_a_try_a_day_newest_first(tmp_path, monkeypatch):
+    _no_sleep(monkeypatch)
     infos, pdfs = tmp_path / "infos", tmp_path / "pdfs"
     store = InfoStore(infos)
-    _gr(store, "202601010000000001", "2026-01-01")
-    _gr(store, "202602010000000002", "2026-02-01")
+    _gr(store, "202601010000000001", "2026-01-01")                    # 404 twice: one failed try
+    _gr(store, "202602010000000002", "2026-02-01")                    # a PDF
     _gr(store, "202603010000000003", "2026-03-01", hf="success")      # on HuggingFace: skipped
-    _gr(store, "202401010000000004", "2024-01-01")                   # before --since: skipped
+    _gr(store, "202401010000000004", "2024-01-01")                    # before --since: skipped
+    _gr(store, "202605010000000005", "2026-05-01", attempts=10)       # past the limit: skipped
     store.save()
     fetched = []
 
-    def fake_fetch(url):
+    def fake_fetch(url, settings):
         fetched.append(url)
         if url.endswith("0001.pdf"):
             return 404, None, "http 404"
         return 200, b"%PDF-1.4" + b"x" * 2000, ""
 
     monkeypatch.setattr(download, "_fetch", fake_fetch)
-    counts = download.run(infos, pdfs, "2025-06-01")
+    counts = download.run(infos, pdfs, QUICK, "2025-06-01")
     assert counts["selected"] == 2 and counts["downloaded"] == 1 and counts["failed"] == 1
-    assert fetched[0].endswith("0002.pdf")  # newest first
+    assert fetched[0].endswith("0002.pdf")                              # newest first
+    assert sum(u.endswith("0001.pdf") for u in fetched) == 2           # the second go
     after = InfoStore(infos).load()
     ok = after.get("downloadinfos", "202602010000000002")
-    assert ok["status"] == "success" and ok["size"] == 2008 and len(ok["sha256"]) == 64
+    assert ok["status"] == "success" and ok["size"] == 2008 and len(ok["sha1"]) == 32 and ok["attempts"] == 1
     assert (pdfs / "mahfin" / "2026-02" / "202602010000000002.pdf").exists()
     bad = after.get("downloadinfos", "202601010000000001")
-    assert bad["status"] == "failed" and bad["http_status"] == 404 and bad["next_attempt_after_utc"]
-    # the failed one waits its back-off: a second run selects nothing
-    assert download.run(infos, pdfs, "2025-06-01", dry_run=True)["selected"] == 0
+    assert bad["status"] == "failed" and bad["http_status"] == 404 and bad["attempts"] == 1
+    assert download.run(infos, pdfs, QUICK, "2025-06-01", dry_run=True)["selected"] == 0   # tried today
+    assert download.run(infos, pdfs, QUICK, "2025-06-01", max_attempts=13, dry_run=True)["selected"] == 1
+    # MAX_ATTEMPTS brings back the GR past the limit, but not before tomorrow for those tried today
+    store = InfoStore(infos).load()
+    assert download.select(store, pdfs, "2025-06-01", 13) == ["202605010000000005"]
 
 
-def test_not_a_pdf_is_not_kept(tmp_path, monkeypatch):
+def test_empty_and_corrupt_kept_for_archive(tmp_path, monkeypatch):
+    _no_sleep(monkeypatch)
     infos, pdfs = tmp_path / "infos", tmp_path / "pdfs"
     store = InfoStore(infos)
     _gr(store, "202602010000000002", "2026-02-01")
+    _gr(store, "202602020000000003", "2026-02-02")
     store.save()
-    monkeypatch.setattr(download, "_fetch", lambda url: (200, b"<html>error</html>" * 100, ""))
-    download.run(infos, pdfs, "2025-06-01")
-    assert not list(pdfs.rglob("*.pdf"))
-    assert "not a PDF" in InfoStore(infos).load().get("downloadinfos", "202602010000000002")["error"]
+    answers = {"0002.pdf": b"", "0003.pdf": b"<html>error</html>"}
+    monkeypatch.setattr(download, "_fetch", lambda url, s: (200, answers[url[-8:]], ""))
+    download.run(infos, pdfs, QUICK, "2025-06-01")
+    after = InfoStore(infos).load()
+    assert after.get("downloadinfos", "202602010000000002")["pdf_check"] == "empty"
+    assert after.get("downloadinfos", "202602020000000003")["error"] == "corrupt"
+    assert (pdfs / "mahfin" / "2026-02" / "202602020000000003.invalid.pdf").exists()
+    assert not list(pdfs.rglob("*0003.pdf"))
