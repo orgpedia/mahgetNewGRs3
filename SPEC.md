@@ -1,6 +1,8 @@
 # mahgetNewGRs3: the Maharashtra GR crawler
 
-**Version:** 0.9 (December 3, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
+**Version:** 0.10 (December 3, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
+0.10: pdfinfos in a new, smaller shape: pages, words, pages with images and with large images, fonts as a list
+(§6.1).
 0.9: `pdfinfo` runs in the same job right after `download`, and decides what may go to HuggingFace: a PDF it
 cannot read is corrupt, is not pushed, and is downloaded again (§5.3, §5.4, §8).
 0.8: three scenarios and their constraints (§1); a try a day, a second go within it, limits a service in
@@ -396,14 +398,15 @@ range request using the byte index (§5.4). Never the GR site again, never a who
 `register` on. The old `uploadinfos` is split into four, so that each program writes only its own files and two jobs
 can run their parts without touching each other's (§8.2).
 
-Every line has `record_key`, `status`, `attempts`, `error`, `next_attempt_after_utc`, `updated_at_utc`. `status` is
+Every line has `record_key`, `status`, `error`, `updated_at_utc`; every kind but pdfinfos (§6.1) also `attempts`
+and `next_attempt_after_utc`. `status` is
 one of `not_attempted`, `pending` (Wayback only), `success`, `failed`.
 
 | Kind | Written by | Its own fields |
 |---|---|---|
 | `urlinfos` | register | `unique_code`, `title`, `department_listed`, `department_code`, `listed_in`, `gr_date`, `source_url`, `first_seen_crawl_date`, `last_seen_crawl_date`, `first_seen_run`, `created_at_utc` (no `status`) |
 | `downloadinfos` | download | `http_status`, `size`, `sha1`, `pdf_check` (`valid`, `empty`, `corrupt`), `url_fetched`, `downloaded_at_utc`, `source` |
-| `pdfinfos` | pdfinfo | as now: `file_size`, `page_count`, `pages_with_images`, `fonts`, `language`… |
+| `pdfinfos` | pdfinfo | `page_count`, `word_count`, `pages_with_images`, `pages_with_large_images`, `fonts` (§6.1); no `attempts` |
 | `hfinfos` | hfinfo | `path` (the zip), `member`, `size`, `sha1`, `commit`, `pushed_at_utc`, `checked_at_utc` |
 | `waybackinfos` | wayback | `url` (the capture's page; its bytes are at the same URL with `id_` after the timestamp), `archive_time`, `sha1`, `length`, `mimetype`, `status_code`, `job_id` (while pending), `found_existing` |
 | `archiveinfos` | archive | `identifier`, `url`, `sha1`, `pdf_check`, `wayback_url_added`, `uploaded_at_utc`, `metadata_updated_at_utc`, `pdf_replaced_at_utc`, `found_existing` |
@@ -419,6 +422,50 @@ No field sums up others (§N25): no `state`. The README's table counts each kind
 **No combined `uploadinfos` for now.** `template.mahdept`'s `make import` makes `sources.json` from the dataset's
 urlinfos and `uploadinfos`; the old `uploadinfos` stay on the dataset as they are (up to February 5, 2026), and the
 template is not changed now (D2).
+
+### 6.1 pdfinfos
+
+**pdfinfo** gives a quick, approximate picture of a PDF: its size in pages and words, and roughly how many pages need
+OCR. One record per PDF.
+
+| field | meaning |
+|---|---|
+| `record_key` | the GR's unique code |
+| `status` | `success`, `failed` or `not_attempted` |
+| `error` | why it failed, else empty |
+| `updated_at_utc` | when the PDF was last measured |
+| `page_count` | number of pages |
+| `word_count` | words in the text layer, all pages (under 30 a page suggests a scan) |
+| `pages_with_images` | pages with any image, logos and signatures included |
+| `pages_with_large_images` | pages whose images together cover at least half the page: the estimate of pages needing OCR |
+| `fonts` | a list of the fonts that have words, used to spot old 8-bit encodings |
+| `fonts[].name` | font name, as the PDF gives it |
+| `fonts[].type` | PDF font type (`Type0`, `TrueType`, `Type1`, `Type3`) |
+| `fonts[].word_count` | words in this font |
+| `fonts[].script_word_counts` | those words by script, e.g. `{"Devanagari": 1124, "Latin": 4}` |
+
+```json
+{"record_key": "202401011303197721", "status": "success", "error": "",
+ "updated_at_utc": "2026-02-16T12:52:42Z",
+ "page_count": 2, "word_count": 1160,
+ "pages_with_images": 0, "pages_with_large_images": 0,
+ "fonts": [{"name": "ABCDEE+Sakal Marathi", "type": "Type0", "word_count": 1128,
+            "script_word_counts": {"Devanagari": 1124, "Latin": 4}}]}
+```
+
+* **A failure is the file's:** `failed` with `error: empty` (no pages) or `error: corrupt` (it does not open, or
+  reading it fails). The download is then failed too (§5.3), and pdfinfo is measured again when a new file comes. So
+  pdfinfos has no `attempts` nor `next_attempt_after_utc`.
+* **How it is measured:** words from PyMuPDF's text layer (`get_text`), each word's script the Unicode script most of
+  its letters are in; `fonts` sorted by `word_count`, largest first; a page's large images: the area of its images'
+  rectangles, clipped to the page and added up, against the page's area (overlaps counted twice: an estimate).
+  `word_count` counts every word, including those whose font PDFs leave unnamed, so it can exceed the fonts' sum.
+* **What the old pdfinfos had, and where it is now:** `file_size` is downloadinfos' `size`; `has_any_page_image` is
+  `pages_with_images > 0`; `language` is read from the fonts' scripts when needed; `total_font_count`,
+  `unresolved_word_count`, `created_at_utc`, `attempts` and `next_attempt_after_utc` are dropped; `fonts` is a list,
+  no longer keyed by the PDF's internal font numbers.
+* **Every pdfinfo is measured again in the new shape** in stage 1 (§10): the PDFs here in 1a, every PDF on HuggingFace
+  in 1b, since `pages_with_large_images` needs the file. Until then the old lines stay as they were.
 
 ## 7. Failure: what may go wrong, and what happens
 
