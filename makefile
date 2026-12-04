@@ -10,7 +10,7 @@ RUN := uv run mahgetGRs
 DATASET := Orgpedia/mahGRs
 LFS := LFS/mahGRs
 
-.PHONY: help install test old_infos old_mahgetgr old_mah2024 stage0 pull hfinfo download pdfinfo check
+.PHONY: help install test old_infos old_mahgetgr old_mah2024 stage0 pull hfinfo download pdfinfo hfscan check
 
 help:
 	@echo 'make install        uv sync'
@@ -23,6 +23,7 @@ help:
 	@echo 'make hfinfo         hfinfos from the files lists in LFS/'
 	@echo 'make download       the missing PDFs from the GR site, from SINCE, newest first (MAX=, BUDGET=, MAX_ATTEMPTS=)'
 	@echo 'make pdfinfo        measure the PDFs here; empty or corrupt ones set aside (MAX=, BUDGET=, FORCE=1)'
+	@echo 'make hfscan         stage 1b: HuggingFace PDFs measured and indexed, a department at a time (DEPT=, downloads only)'
 	@echo 'make check          the infos checked; report in logs/ (SINCE=2025-06-01)'
 
 install:
@@ -54,6 +55,9 @@ download:
 
 pdfinfo:
 	$(RUN) pdfinfo $(if $(MAX),--max $(MAX),) $(if $(BUDGET),--budget $(BUDGET),) $(if $(FORCE),--force,)
+
+hfscan:
+	$(RUN) hfscan $(foreach d,$(DEPT),--dept $(d)) $(if $(BUDGET),--budget $(BUDGET),)
 
 check:
 	$(RUN) check --since $(SINCE)

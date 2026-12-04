@@ -1,1 +1,1 @@
-{"attempts": 2, "downloaded_at_utc": null, "error": "", "http_status": null, "next_attempt_after_utc": null, "record_key": "20040524124930001", "size": null, "status": "success", "updated_at_utc": "2026-02-11T17:14:28Z"}
+{"attempts": 2, "downloaded_at_utc": null, "error": "", "http_status": null, "next_attempt_after_utc": null, "pdf_check": "valid", "record_key": "20040524124930001", "sha1": "CRXLD6UN6IFHOMLASZFKMWHP5STIVRTD", "size": 415726, "status": "success", "updated_at_utc": "2026-12-03T14:53:33Z"}

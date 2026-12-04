@@ -1,6 +1,8 @@
 # mahgetNewGRs3: the Maharashtra GR crawler
 
-**Version:** 0.14 (December 3, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
+**Version:** 0.16 (December 4, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
+0.16: the weekly job looks back 3 weeks; GRs older than that with no PDF go to a download backfill job of their own, after stage 3 (§8.2, §8.4); 1b run (§10).
+0.15: stage 1b downloads only, nothing uploaded nor committed until it is reviewed; corrected zips (the six renamed members, empty or corrupt members removed) prepared in `LFS/mahGRs/` and uploaded with every other HuggingFace write after stage 3 (§10).
 0.14: `record_key` digits only, and a PDF always named `<record_key>.pdf`; the six 2012 GRs with names for codes given digit keys (§5.2).
 0.13: stage 1b a department at a time, its whole index written at once (§10).
 0.12: the stages in a new order: the infos fully in order (1a here, 1b HuggingFace) before the crawl and the jobs (§10).
@@ -39,7 +41,7 @@ listing crawled whole, six kinds of info, the two jobs. 0.1 was `PLAN.md`.
 |---|---|---|---|
 | 1 | **Setup** | once, now (stages 0 to 4, §10) | every GR from June 1, 2025 listed, downloaded, and on HuggingFace, archive.org and the Wayback Machine; the infos right; then the jobs switched on |
 | 2 | **Daily** | Monday to Saturday (§8.1) | the last 7 days: the new GRs crawled, downloaded and on HuggingFace within the hour; the Wayback Machine and archive.org for the day's downloads only, a best attempt |
-| 3 | **Weekly** | Sunday (§8.2) | a longer window, and whatever the week missed: every retry left, and up to 5.5 hours each for the Wayback Machine and archive.org |
+| 3 | **Weekly** | Sunday (§8.2) | the last 3 weeks, and whatever the week missed: every retry left, and up to 5.5 hours each for the Wayback Machine and archive.org |
 
 ### 1.2 The constraints
 
@@ -285,8 +287,9 @@ key):
 | `Mregs-clerk_in_Panchat_Samiti` | `201205154727041526` | mahplan, 2012-05-15 |
 
 Their PDFs are in their zips on HuggingFace under the old names (`rkvy.pdf`): `hfinfo` finds such a member through
-`unique_code`, and hfinfos' `member` gives the name in the zip. Renaming the six members (rewriting five zips) is
-open, with the other exceptions of stage 1b (§10).
+`unique_code`, and hfinfos' `member` gives the name in the zip. Decided December 3: stage 1b renames them
+`<record_key>.pdf` in corrected zips (five: mahagri, mahfin, mahhea, mahplan of 2012-11, mahplan of 2012-05), uploaded
+in 3b (§10).
 
 `parse` reads each saved page into `rows.jsonl`: `unique_code` (the 16 to 22 digits in the PDF's URL, as now),
 `title`, `department_listed` (the name as the row shows it), `gr_date`, `source_url`, `page`, `position`.
@@ -327,7 +330,7 @@ is not on HuggingFace and has no good PDF here, that has had fewer than `downloa
 **`pdfinfo`, in the same job, right after `download`, before `push`:** it opens every PDF downloaded and not yet
 read (PyMuPDF) and records what is in it (pages, images, fonts, language) in pdfinfos. It is also the check:
 * it opens, and has at least one page: `pdf_check: valid` in downloadinfos; the PDF may go to HuggingFace.
-* it has no pages: `empty`; it does not open, or reading it fails: `corrupt`. Then pdfinfo `status: failed` with the
+* 0 bytes: `empty`; it does not open (pdfium does not open a PDF with no pages either), or reading it fails: `corrupt`. Then pdfinfo `status: failed` with the
   reason, downloadinfo `status: failed`, `error: empty` or `corrupt` (the try counts, §7.1), and the file renamed
   `<record_key>.invalid.pdf`.
 
@@ -481,8 +484,8 @@ OCR. One record per PDF.
             "script_word_counts": {"Devanagari": 1124, "Latin": 4}}]}
 ```
 
-* **A failure is the file's:** `failed` with `error: empty` (no pages) or `error: corrupt` (it does not open, or
-  reading it fails). The download is then failed too (§5.3), and pdfinfo is measured again when a new file comes. So
+* **A failure is the file's:** `failed` with `error: empty` (0 bytes) or `error: corrupt` (it does not open, a PDF
+  with no pages included, or reading it fails). The download is then failed too (§5.3), and pdfinfo is measured again when a new file comes. So
   pdfinfos has no `attempts` nor `next_attempt_after_utc`.
 * **How it is measured, with pypdfium2 only** (no PyMuPDF): words are pdfium's text split on spaces, a word's font
   the font of its first character, its script the Unicode script most of its letters are in; `fonts` sorted by `word_count`, largest first; a page's large images: the area of its images'
@@ -555,7 +558,7 @@ wayback_attempts: 5     # Save Page Now requests to the Wayback Machine (§5.5)
 archive_attempts: 3     # uploads to archive.org (§5.6)
 ```
 
-The 8-bit font families (`legacy_fonts`, §6.1), the pauses (1 to 4 seconds), the daily window (7 days), the weekly window (60 days), the circuit breaker (10), the
+The 8-bit font families (`legacy_fonts`, §6.1), the pauses (1 to 4 seconds), the daily window (7 days), the weekly window (21 days), the circuit breaker (10), the
 jobs' budgets and the artifacts' retention (14 days) are in the same file, each with its comment.
 
 ## 8. The jobs
@@ -577,14 +580,33 @@ attempt; whatever they miss is Sunday's.
 
 | Job | Does | Budget | Commits |
 |---|---|---|---|
-| `fetch` | as the daily one over the last 60 days, the known-page stop off: every GR still missing tried (under `download_attempts`, or `MAX_ATTEMPTS`); every artifact's PDFs not yet on HuggingFace pushed; `pdfinfo` before the push, as daily; hfinfos checked against the files lists | 3 h | urlinfos, downloadinfos, pdfinfos, hfinfos |
+| `fetch` | as the daily one over the last 3 weeks (`weekly_days: 21`), the known-page stop off, so that it finishes in time: every GR of those 3 weeks still missing tried (under `download_attempts`, or `MAX_ATTEMPTS`); every artifact's PDFs not yet on HuggingFace pushed; `pdfinfo` before the push, as daily; hfinfos checked against the files lists | 3 h | urlinfos, downloadinfos, pdfinfos, hfinfos |
 | `wayback` | every GR without a copy, under `wayback_attempts`, newest first; pending jobs polled | 5.5 h | waybackinfos |
 | `archive` | every GR without an item, under `archive_attempts`, newest first (its PDF from an artifact, or from HuggingFace by range request, §5.4); then the items without a Wayback URL that waybackinfo now has; then invalid files replaced by good ones | 5.5 h | archiveinfos |
 | `report` | `check`, `status`; the artifacts whose PDFs are all on HuggingFace and archive.org deleted | 30 min | the README |
 
 Each job pulls the latest commit, runs, and commits only its own kinds, so a job that stops never overwrites another's
 files. The backlog before June 2025 (about 141,000 GRs without a Wayback copy) is worked down a week at a time,
-newest first.
+newest first, by `wayback` and `archive`. **Downloads older than 3 weeks are not the weekly job's:** a GR older than
+that whose PDF is nowhere is the download backfill's (§8.4).
+
+### 8.4 The download backfill: GRs older than the weekly window
+
+**Not built; taken up after stage 3** (§10). The weekly job looks back only 3 weeks, so that it always finishes in
+time; the GRs older than that whose PDF is nowhere (14,636 on December 4: 14,522 the old crawler never downloaded,
+103 marked on HuggingFace but in no files list, the 71 found empty or corrupt on HuggingFace in 1b, and a few more)
+are this job's, not the weekly job's.
+
+| | |
+|---|---|
+| **Runs** | by hand (`workflow_dispatch`, or `make backfill` on the Mac), never on the daily and weekly jobs' days and hours: one run at a time, in the same concurrency group (§7.3) |
+| **Does** | `download` (§5.3) of every GR dated before the weekly window with no PDF on HuggingFace or here, under `download_attempts`, newest first, a try a GR a day like every download; then `pdfinfo`, then `push`, as the daily `fetch` |
+| **Budget** | 5.5 h a run; a run stops cleanly and the next goes on (one pass over 14,636 GRs at a 1 to 4 second pause is about 15 hours) |
+| **Done when** | every such GR is downloaded, or past its limit of tries and listed by `make check` for a person (many old URLs may answer 404) |
+
+The Wayback Machine and archive.org copies of old GRs stay with the weekly job, worked down newest first within its
+budgets (§8.2).
+
 
 ### 8.3 Artifacts: the PDFs between jobs
 
@@ -631,15 +653,19 @@ stage 3.
 |---|---|---|---|
 | 0 | `make stage0`: the old records in the six kinds, the PDFs `mah2024` has (§9); `make pull` and `hfinfo`; `make download` of the window's missing PDFs | done, December 2 and 3 | no problem in the check; 1,364 downloaded, 6 failed (404) |
 | **1a** | **The PDFs here, in order:** `config/settings.yml`; `pdfinfo` (§6.1) over every PDF here, which sorts them valid, empty or corrupt; `download` brought to §5.3; SHA-1 in base32 for every PDF here and in place of the old hex ones (§6) | here, offline | every PDF here has downloadinfo `success` with `pdf_check` and `sha1`, and a pdfinfo in the new shape; the rest `.invalid.pdf`; committed |
-| **1b** | **The PDFs on HuggingFace, in order, a department at a time:** all the department's zips downloaded together (`hf download --include "pdfs/<dept>/*"`); for every member its SHA-1 (checked against the old ones), its byte range and its pdfinfo; the department's whole `<dept>_index.tsv` written at once, complete; then its zips deleted before the next department. Largest first is not needed: about 138 GB in all, the largest department 11.4 GB (General Administration), the median 4 GB, against 374 GB free on the Mac (December 3). A department finished is recorded, so a stopped run goes on with the next | the Mac, or here with HuggingFace allowed; read only | every GR on HuggingFace has hfinfo `sha1`, a pdfinfo in the new shape and a line in its department's index; committed |
+| **1b** | **The PDFs on HuggingFace, in order, a department at a time, downloading only:** all the department's zips downloaded together (`hf download --include "pdfs/<dept>/*.zip"`); for every member its SHA-1 (checked against the old ones), its byte range and its pdfinfo; a member `pdfinfo` finds empty or corrupt is to come off HuggingFace (the rule of §5.3: its bytes kept as `.invalid.pdf` for archive.org, its download failed, to be fetched again from the site); a member not named `<record_key>.pdf` (the six of §5.2) is to be renamed. A zip needing either is rewritten here, corrected (names sorted, times fixed, stored), and **kept in `LFS/mahGRs/`**, listed in `LFS/mahGRs/to_upload.txt`; a zip needing nothing is deleted. The department's `<dept>_index.tsv` and, if changed, `<dept>_files.txt` written in `LFS/mahGRs/` from the corrected zips. About 138 GB downloaded in all, the largest department 11.4 GB, 374 GB free (December 3). A department finished is recorded, so a stopped run goes on with the next. **Nothing is uploaded to HuggingFace and nothing committed to git** until a person has reviewed 1b | the Mac, or here with HuggingFace allowed | every GR on HuggingFace has hfinfo `sha1`, a pdfinfo in the new shape and a line in its department's index; the corrected zips listed; reviewed |
 | 2 | **The crawl from October 1, 2026:** `crawl.py` and `parse.py` (§5.1), a trial of 2 or 3 pages, then the crawl to October 1; `register`, `download`, `pdfinfo` of the new GRs | the Mac | each department's count by month from October 2026: listed = downloaded |
-| 3 | **All five kinds in order:** the window's GRs on the Wayback Machine and archive.org (`wayback.py`, `archive.py`); the PDFs here pushed to HuggingFace when the departments are ready (`pack`, `push`) | the Mac | §7.4 in full for June 1, 2025 on |
+| 3 | **All five kinds in order:** the window's GRs on the Wayback Machine and archive.org (`wayback.py`, `archive.py`) | the Mac | waybackinfos and archiveinfos `success` (or past their limits, listed) for June 1, 2025 on |
+| 3b | **HuggingFace written, once, after stage 3:** the corrected zips of 1b (`to_upload.txt`), every department's index and files list, then the PDFs here packed into their month zips (`pack`, `push`), then the infos | the Mac | §7.4 in full: HuggingFace, archive.org and the Wayback Machine agree with the infos |
+| 3c | **The download backfill (§8.4):** the 14,636 old GRs with no PDF anywhere, from the site, run by hand over several runs | the Mac or GitHub Actions | each downloaded, or past its limit and listed |
 | 4 | **The jobs:** daily and weekly switched on (§8); the Wayback Machine and archive.org for GRs before June 2025 backfilled by the weekly job, newest first | GitHub Actions | |
 
-Open (to decide before the stage named): the 14,522 GRs before June 2025 never downloaded, tried in stage 1 or left
-to the jobs; a corrupt PDF found in a zip in 1b, its member replaced or only listed; the six members named by the
-portal's code (`rkvy.pdf`, §5.2) renamed `<record_key>.pdf` in 1b or left; the byte indexes uploaded in 1b or with
-the PDFs in stage 3.
+Decided December 3: an empty or corrupt member found in 1b comes off HuggingFace, and the six members named by the
+portal's code are renamed `<record_key>.pdf`, both in corrected zips prepared in 1b; every HuggingFace write (those
+zips, the indexes, the new PDFs, the infos) is done once, in 3b, after stage 3; git is committed after 1b is reviewed.
+Decided December 4: the GRs with no PDF anywhere that are older than the weekly window (14,636: the 14,522 the old
+crawler never downloaded, the 103 in no files list, the 71 found empty or corrupt in 1b) are left to the download
+backfill job (§8.4), taken up after stage 3.
 
 ## 11. Decisions
 

@@ -109,15 +109,16 @@ def _page_words(textpage, fonts: dict[str, dict], font_names: dict[int, str]) ->
     return words
 
 
-def measure(path: Path) -> dict:
-    """The pdfinfo fields of one PDF (§6.1); raises PdfProblem for an empty or corrupt file."""
-    if path.stat().st_size == 0:
+def measure(source: Path | bytes) -> dict:
+    """The pdfinfo fields of one PDF, a file or its bytes (§6.1); raises PdfProblem for an empty or corrupt one."""
+    size = len(source) if isinstance(source, bytes) else source.stat().st_size
+    if size == 0:
         raise PdfProblem("empty", "0 bytes")
     try:
-        pdf = pdfium.PdfDocument(str(path))
+        pdf = pdfium.PdfDocument(source if isinstance(source, bytes) else str(source))
     except pdfium.PdfiumError as exc:
-        if getattr(exc, "err_code", None) == 0:  # parsed without error, nothing to load: a PDF with no pages
-            raise PdfProblem("empty", "no pages") from exc
+        # pdfium does not open a PDF with no pages either; its error code cannot tell that apart (it keeps the code
+        # of an earlier failure), so a PDF that does not open is corrupt. Both are invalid alike.
         raise PdfProblem("corrupt", f"does not open: {exc}") from exc
     try:
         page_count = len(pdf)

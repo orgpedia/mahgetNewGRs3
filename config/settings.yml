@@ -36,9 +36,11 @@ timeout_seconds: 60
 
 # --- Windows ---------------------------------------------------------------------------------------------------
 # The daily job crawls and downloads the GRs of the last `daily_days` days; the weekly job those of the last
-# `weekly_days`. Stage runs by hand give their own window with SINCE=YYYY-MM-DD.
+# `weekly_days`, kept short so the weekly job always finishes within GitHub's 6 hours. GRs older than the weekly
+# window with no PDF are not the weekly job's: the download backfill tries them (SPEC.md §8.4), run by hand.
+# Stage runs by hand give their own window with SINCE=YYYY-MM-DD.
 daily_days: 7
-weekly_days: 60
+weekly_days: 21
 
 # --- Jobs ------------------------------------------------------------------------------------------------------
 # GitHub Actions artifacts that carry the PDFs between jobs (SPEC.md §8.3) are deleted as soon as their PDFs are on

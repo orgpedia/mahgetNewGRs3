@@ -66,9 +66,9 @@ def test_empty_and_corrupt(tmp_path):
     with pytest.raises(pdfinfo.PdfProblem) as problem:
         pdfinfo.measure(tmp_path / "zero.pdf")
     assert problem.value.kind == "empty"
-    with pytest.raises(pdfinfo.PdfProblem) as problem:
+    with pytest.raises(pdfinfo.PdfProblem) as problem:   # pdfium does not open a PDF with no pages
         pdfinfo.measure(make_pdf(tmp_path / "nopages.pdf", []))
-    assert problem.value.kind == "empty"
+    assert problem.value.kind == "corrupt"
     (tmp_path / "222.pdf").write_bytes(b"%PDF-1.4\n" + b"\x00garbage" * 200)
     with pytest.raises(pdfinfo.PdfProblem) as problem:
         pdfinfo.measure(tmp_path / "222.pdf")

@@ -21,6 +21,14 @@ PDF_NAME_RE = re.compile(r"^\d+(\.invalid)?\.pdf$")
 COLUMNS = ("listed", "on_hf", "here", "missing", "on_archive", "on_wayback")
 
 
+def _cell(row: Counter, column: str) -> str:
+    """A count, and after the first column its share of the GRs listed: `1234 (56.7%)`."""
+    value = row[column]
+    if column == "listed" or not row["listed"]:
+        return str(value)
+    return f"{value} ({100 * value / row['listed']:.1f}%)"
+
+
 def where_is_pdf(store: InfoStore, key: str, pdfs_root: Path) -> str:
     """'on_hf', 'here', or 'missing' (with where it can be fetched from)."""
     if store.get("hfinfos", key)["status"] == "success":
@@ -90,7 +98,7 @@ def run(infos_root: Path, pdfs_root: Path, depts: Depts, since: str) -> tuple[li
     for title, table in (("By department", by_dept), ("By month", by_month)):
         lines += [f"## {title}", "", "| | " + " | ".join(COLUMNS) + " |", "|---|" + "---:|" * len(COLUMNS)]
         for name in sorted(table):
-            lines.append(f"| {name} | " + " | ".join(str(table[name][c]) for c in COLUMNS) + " |")
-        lines.append(f"| **all** | " + " | ".join(f"**{total[c]}**" for c in COLUMNS) + " |")
+            lines.append(f"| {name} | " + " | ".join(_cell(table[name], c) for c in COLUMNS) + " |")
+        lines.append(f"| **all** | " + " | ".join(f"**{_cell(total, c)}**" for c in COLUMNS) + " |")
         lines.append("")
     return problems, "\n".join(lines)

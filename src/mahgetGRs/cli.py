@@ -56,6 +56,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--budget", type=float, default=0)
     p.add_argument("--force", action="store_true", help="measure again PDFs already measured")
 
+    p = sub.add_parser("hfscan", help="stage 1b: every PDF on HuggingFace measured and indexed, a department at a time")
+    p.add_argument("--dept", action="append", help="these departments only (repeatable); default every one")
+    p.add_argument("--lfs", default="LFS/mahGRs", type=Path)
+    p.add_argument("--no-download", action="store_true", help="use the zips already in LFS/")
+    p.add_argument("--keep-zips", action="store_true", help="keep every zip, not only the corrected ones")
+    p.add_argument("--budget", type=float, default=0, help="seconds; no new department started after them")
+
     p = sub.add_parser("check", help="the infos checked; a report of where the PDFs are")
     p.add_argument("--since", default="2025-06-01")
     p.add_argument("--report", type=Path, help="write the report here (default logs/check-<time>.md)")
@@ -89,6 +96,12 @@ def main(argv: list[str] | None = None) -> int:
     elif args.program == "pdfinfo":
         from mahgetGRs import pdfinfo
         _print_counts("pdfinfo", pdfinfo.run(infos, pdfs, args.since, args.max, args.budget, args.force))
+    elif args.program == "hfscan":
+        from mahgetGRs import hfscan
+        departments = args.dept or sorted(p.name for p in (args.lfs / "pdfs").iterdir()
+                                          if p.is_dir() and p.name in depts.entries)
+        _print_counts("hfscan", hfscan.run(args.lfs, infos, pdfs, departments, not args.no_download,
+                                           args.keep_zips, args.budget))
     elif args.program == "check":
         from mahgetGRs import check
         problems, report = check.run(infos, pdfs, depts, args.since)
