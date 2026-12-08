@@ -82,3 +82,45 @@ def test_rename_moves_every_kind(tmp_path):
     store.save()
     after = InfoStore(tmp_path).load()
     assert after.get("urlinfos", "222") and after.get("hfinfos", "222") and after.get("urlinfos", "111") is None
+
+
+def test_two_programs_at_once_keep_each_others_new_rows(tmp_path):
+    import os
+    from mahgetGRs.lib.infos import InfoStore, new_status_row
+    root = tmp_path / "infos"
+    first = InfoStore(root)
+    first.put("waybackinfos", new_status_row("202612010000000001"), "mahfin", "2026")
+    first.save()
+    wayback = InfoStore(root).load(kinds=("waybackinfos",))  # a long run reads the file
+    register = InfoStore(root).load(kinds=("waybackinfos",))  # meanwhile register adds a GR
+    register.put("waybackinfos", new_status_row("202612020000000002"), "mahfin", "2026")
+    register.save()
+    path = root / "mahfin/waybackinfos/2026.jsonl"
+    os.utime(path, ns=(1, 1))  # a changed file, whatever the clock
+    row = wayback.get("waybackinfos", "202612010000000001")
+    row["status"] = "success"
+    wayback.put("waybackinfos", row)
+    wayback.save()  # wayback writes back: register's new row is kept
+    after = InfoStore(root).load()
+    assert after.get("waybackinfos", "202612020000000002") is not None
+    assert after.get("waybackinfos", "202612010000000001")["status"] == "success"
+
+
+def test_fill_missing(tmp_path):
+    from mahgetGRs.lib.infos import InfoStore, new_status_row
+    from mahgetGRs.onetime import fill_missing
+    root = tmp_path / "infos"
+    s = InfoStore(root)
+    s.put("urlinfos", {"record_key": "202612010000000001", "gr_date": "2026-12-01", "department_code": "mahfin"},
+          "mahfin", "2026")
+    for kind in ("downloadinfos", "pdfinfos", "hfinfos"):
+        s.put(kind, new_status_row("202612010000000001"))
+    ar = new_status_row("202612010000000001", "failed")
+    ar.update(attempts=1, error="'NoneType' object has no attribute 'get'", next_attempt_after_utc="2099-01-01T00:00:00Z")
+    s.put("archiveinfos", ar)
+    s.save()
+    counts = fill_missing.run(root)
+    assert counts["waybackinfos: line added"] == 1 and counts["archiveinfos: the try given back (our fault)"] == 1
+    after = InfoStore(root).load()
+    assert after.get("waybackinfos", "202612010000000001")["status"] == "not_attempted"
+    assert after.get("archiveinfos", "202612010000000001")["attempts"] == 0

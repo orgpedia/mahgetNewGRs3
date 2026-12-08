@@ -1,6 +1,36 @@
 # mahgetNewGRs3: the Maharashtra GR crawler
 
-**Version:** 0.16 (December 4, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
+**Version:** 0.25 (December 8, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
+0.25: `make check_lfs` (LFS/mahGRs checked before a push, logs/check-lfs.md). archive.org: empty or corrupt PDFs are
+`skipped`, never uploaded (one goes up once a good PDF comes); a file archive.org refuses is `rejected` at once, final;
+moved GRs' items get their details written again (`metadata_stale`); `make archive LOCAL_ONLY=1`. Statuses `packed`,
+`rejected`, `skipped` known to `make check`.
+0.24: `make hf_zip` built (§5.4): the valid PDFs here, GRs moved between departments, and the ten loose files of
+`pdfs/unknown/2025-05/` into their month zips in `LFS/mahGRs`; files lists and byte indexes written again; read back
+and checked; `to_upload.txt`, `to_delete.txt`; hfinfo `packed` until the push (`on_hf` false; `hfinfo` leaves it).
+`make pull` refuses while `to_upload.txt` lists anything (it would overwrite them).
+0.23: filing and keys, from the two-language crawls (§5.2, "Departments and keys"): the portal's English department
+names with their notes; Marketing and Textiles settled by the code's last two digits (the site swaps their English
+labels); Marathi wins when a GR's two rows disagree; one code, two GRs: a numeric suffix; name-codes from
+`config/name_codes.yml`; `gr_date_site`; `refile_by_code` for the 45 GRs filed by the swapped labels.
+0.22: Part 2 without a captcha (`make crawl_dates`, `--from-date/--to-date`): the dates typed on page 1 (DD/MM/YYYY,
+"GR Issued Date"), then Next (they apply), then Previous (page 1 of the window); never the Search button. Every row
+checked to be in the window. Found by the recon of December 5: 1950-1960 181 GRs, January 2015 528, 2001-2020 85,033.
+0.21: the crawl in both languages (`--langs en,mr`, `make crawl_both`: the listing back to December 7, 2023, ~5,500
+page pairs, no captcha), one browser context a language in step; a page reached by its number (Page No. + Go) for
+`--start-page`, `--resume <run>` (from the last page finished, read again) and when Next fails; `state.json` after
+every page; `pause_seconds` exactly 1. `register` takes English first and keeps the latest listing's `_en`/`_mr`.
+`make recon`: a visible browser saving every page, for the search form (dates + captcha, April 11, 1908 on, 194,756
+orders): Part 2, to be built from what it shows.
+0.20: stage 2's crawl read the listing in Marathi (the English button is the mobile header's, hidden), so its 2,923
+GRs went to `unknown`. Fixed: the crawler clicks it through the page and stops if the list is still Marathi;
+`names_listed` has the portal's Marathi names (`make marathi_names`, from its Marathi department list; 36/56 are
+swapped there, filed by meaning: वस्त्रोद्योग → mahtex2026, पणन → mahmkt2026); `make refile_unknown` moves the GRs and
+their PDFs; urlinfos keep each listing's language as `title_en/_mr`, `department_listed_en/_mr`, `source_url_en/_mr`
+(both used to match the GR's text), the main fields English.
+0.19: `wayback.py` (Save Page Now 2, from cabsec2) and `archive.py` (archive.org first, the Wayback URL added after) built (§5.5, §5.6).
+0.18: the download backfill built, `make backfill` (§8.4).
+0.17: stage 2 built: `crawl.py` (Playwright), `parse.py`, `register.py`, `make stage2` (§4, §5.1, §5.2).
 0.16: the weekly job looks back 3 weeks; GRs older than that with no PDF go to a download backfill job of their own, after stage 3 (§8.2, §8.4); 1b run (§10).
 0.15: stage 1b downloads only, nothing uploaded nor committed until it is reviewed; corrected zips (the six renamed members, empty or corrupt members removed) prepared in `LFS/mahGRs/` and uploaded with every other HuggingFace write after stage 3 (§10).
 0.14: `record_key` digits only, and a PDF always named `<record_key>.pdf`; the six 2012 GRs with names for codes given digit keys (§5.2).
@@ -125,7 +155,7 @@ mahgetNewGRs3/
     register.py                  rows → urlinfos (new GRs, last seen); a row in every other kind; import/pdfs.txt
     download.py                  import/pdfs.txt → PDFs in import/pdfs/<dept>/<YYYY-MM>/; downloadinfos
     pdfinfo.py                   PDFs → pdfinfos (pages, images, fonts, scripts, language)
-    pack.py                      import/pdfs/<dept>/<YYYY-MM>/ → LFS/mahGRs/pdfs/<dept>/<YYYY-MM>.zip and <dept>_files.txt
+    hf_zip.py                      import/pdfs/<dept>/<YYYY-MM>/ → LFS/mahGRs/pdfs/<dept>/<YYYY-MM>.zip and <dept>_files.txt
     hfinfo.py                    hfinfos from the files lists, after `hf download` or `hf upload` (§5.4)
     wayback.py                   Wayback availability lookup, Save Page Now 2, polling; waybackinfos
     archive.py                   archive.org items: create, add the Wayback URL later; archiveinfos
@@ -153,7 +183,7 @@ mahgetNewGRs3/
     pdfs.txt                     the GRs to download now: <dept>/<YYYY-MM>/<record_key>    not in git
     pdfs/<dept>/<YYYY-MM>/<record_key>.pdf      downloaded, kept until in their zip        never in git
     infos/<dept>/<kind>/<YYYY>.jsonl            the six kinds (§6), the dataset's paths   in git
-  LFS/mahGRs/                    not in git: the dataset's local copy, written only by `hf download` and pack.py
+  LFS/mahGRs/                    not in git: the dataset's local copy, written only by `hf download` and hf_zip.py
     pdfs/<dept>/<YYYY-MM>.zip, pdfs/<dept>/<dept>_files.txt, pdfs/<dept>/<dept>_index.tsv (§5.4),
     infos/<dept>/<kind>/<YYYY>.jsonl, crawl/<YYYY-MM>.zip
   logs/                          not in git: logs/<run_id>.jsonl
@@ -185,7 +215,7 @@ mahgetNewGRs3/
 | `register.py` | `gr_site_job.py` (unique code from the URL, dates, the known-page stop) |
 | `download.py` | `download_pdf_job.py` |
 | `pdfinfo.py` | `pdf_info_job.py` |
-| `pack.py`, `hfinfo.py`, the makefile's `hf` commands | `sync_hf_job.py`, `import_pdf_job.py`, `merge_hf_dataset.py` (the rest of them is the `hf` command line's) |
+| `hf_zip.py`, `hfinfo.py`, the makefile's `hf` commands | `sync_hf_job.py`, `import_pdf_job.py`, `merge_hf_dataset.py` (the rest of them is the `hf` command line's) |
 | `wayback.py` | `wayback_job.py` |
 | `archive.py` | `archive_job.py` (its metadata recovery too) |
 | `lib/infos.py` | `info_store.py` (without `ledger_engine.py`, `state`, `grinfo`) |
@@ -204,14 +234,17 @@ crawl), `MAX=<n>` (records), `STOP_BY=<HH:MM>` (UTC), `BUDGET=<minutes>`, `SCOPE
 | `make install` | `uv sync` |
 | `make test` | the tests |
 | `make pull` | `hf download Orgpedia/mahGRs --repo-type dataset --local-dir LFS/mahGRs --include "pdfs/*/*_files.txt" "infos/*"`; the infos copied into `import/infos/`; `hfinfo` |
+| `make install_browser` | Chromium for Playwright, once on a machine |
+| `make stage2` | §10 stage 2: `crawl --since 2026-10-01`, `register`, `download`, `pdfinfo` |
 | `make crawl DAYS=7` | the listing from page 1 until the stop rules (§5.1); pages and rows in `import/crawl/<run_id>/` |
 | `make register` | the last crawl's rows into urlinfos; every other kind given a row; `import/pdfs.txt` written |
 | `make download` | the missing PDFs from the GR site, a try a GR a day (§5.3); downloadinfos |
 | `make pdfinfo` | pdfinfos of the PDFs downloaded and not yet read; the check before `push` (§5.3) |
-| `make pack` | the PDFs of `import/pdfs/` into their month zips in `LFS/mahGRs/` (each zip fetched first with `hf download` if it is on the dataset and not here), the files lists rewritten |
-| `make push` | `pack`; the one-writer check (§5.4); `hf upload` of the changed zips, files lists and infos; `hfinfo`; the pushed PDFs removed from `import/` |
-| `make wayback SCOPE=new` | Wayback copies (§5.5); waybackinfos |
-| `make archive SCOPE=new` | archive.org items (§5.6); archiveinfos |
+| `make hf_zip` | the PDFs of `import/pdfs/` into their month zips in `LFS/mahGRs/` (each zip fetched first with `hf download` if it is on the dataset and not here), the files lists rewritten |
+| `make push` | `hf_zip`; the one-writer check (§5.4); `hf upload` of the changed zips, files lists and infos; `hfinfo`; the pushed PDFs removed from `import/` |
+| `make wayback SCOPE=new` | Wayback copies (§5.5); waybackinfos. `CHECK=1`: the Wayback index asked first |
+| `make archive SCOPE=new` | archive.org items (§5.6): upload, replace bad files; the zips of GRs only on HuggingFace fetched first; archiveinfos |
+| `make archive_wayback` | the Wayback URL added to archive.org items that lack it (§5.6) |
 | `make push_infos KINDS=…` | `hf upload` of only the named kinds' infos (a job that touched only those) |
 | `make check` | §7.4; a report in `logs/`, a failure exit if anything is wrong |
 | `make status` | the README's table |
@@ -230,7 +263,7 @@ Each program also runs alone: `uv run mahgetGRs download --dept mahfin --max 50 
 
 **HuggingFace only through the `hf` command line** (`huggingface_hub`'s CLI, pinned in `uv.lock`): `hf download`
 and `hf upload` are called from the makefile, with `--include` patterns, `--repo-type dataset`, and the dataset's
-own paths on both sides. No Python program talks to HuggingFace; `pack.py` and `hfinfo.py` only read and write files.
+own paths on both sides. No Python program talks to HuggingFace; `hf_zip.py` and `hfinfo.py` only read and write files.
 
 ## 5. The programs
 
@@ -313,6 +346,39 @@ that is on two codes in the dropdown is never guessed: the row goes to `unknown`
 person decides (a `names_listed` entry in the depts file). A GR is filed by its department and by its `gr_date`:
 infos by year, PDFs by month, as on the dataset; a GR with no date goes to `unknown`.
 
+#### Departments and keys (December 7, 2026)
+
+Found by the two-language crawls (the listing back to December 7, 2023, and the GR-date windows back to 1908):
+
+* **Department names.** `names_listed` has the portal's names in both languages with their notes ("Finance Department
+  (Till 23-June-2026)", "वित्त विभाग (२३ जून २०२६ पर्यंत)"), taken from its own department lists by option value
+  (`make marathi_names`, `--lang en` for English): never guessed.
+* **A code ends in its department's portal option** (`…17` Public Health, `…36` Textiles): 99.6% of 171,518 18-digit
+  codes. The rest: about 400 end in `00` (no department in the code), others look like older numbering or GRs uploaded
+  under one department and filed under another. A hint for the check report, never what files a GR, with one exception:
+* **Marketing and Textiles.** The site's *English* labels for these two are swapped, in its list and in its rows (a GR
+  on handloom weavers, `…36`, is "Marketing Department" in English and "वस्त्रोद्योग विभाग" in Marathi); the Marathi
+  labels are right. Textiles is option 36, Marketing 56. Their English names are listed under both departments,
+  ambiguous on purpose, and register settles them by the code's last two digits: right whether or not the site fixes
+  its labels. The 45 GRs mahgetGR filed by the swapped labels were moved once (`make refile_by_code`; keys unchanged;
+  `moved_from_department`; their zips and archive.org items follow, `archiveinfos.metadata_stale`).
+* **Marathi wins.** If a GR's English and Marathi rows (the same page and place) name different departments, it is
+  filed by the Marathi one, and the run's counts say so.
+* **One code, two GRs.** The site lists a few codes under two departments, or twice in one department with a tail added
+  after the digits (`…8217` and `…8217.........`; dots, `…`, `-`). Each listing is a GR: the one we had (or, for a code
+  new to us, the one with the latest GR date, then the smaller option) keeps the plain key; another department's gets
+  the key plus that department's two-digit option; another tail in the same department the key plus `00` and its
+  number (dots, plus 50 if anything else; four digits, never equal to a department's suffix). `suffix_of`,
+  `key_suffix`; `unique_code` keeps the site's code as it is. Keys are digits only, and keys already in the infos never
+  change. A suffixed key equal to any key we hold or code a crawl saw, or a code later equal to a suffixed key, stops
+  register: no collision, ever. December 7: 30 such GRs (29 in the date windows, 1 in the listing).
+* **Name-codes.** GRs the site lists under a name, not a number (2012), take the key we gave them from
+  `config/name_codes.yml` (the code as the site writes it now; the site respelled some, e.g. spaces for underscores).
+* **The site's date.** For a GR we have, ours is kept (it decides the year file and the month zip); where the site shows
+  another, it is recorded as `gr_date_site` (121 GRs, December 7).
+* **The same code twice in one department, same link** (165 in the date windows): one GR; the first listing's titles in
+  both languages are kept.
+
 ### 5.3 `download` and `pdfinfo`
 
 **What is fetched:** each GR of the window (`--since`, default June 1, 2025; the daily job: the last 7 days) that
@@ -347,17 +413,17 @@ replaces the invalid one: it goes to HuggingFace that night, and archive.org's i
 `.invalid.pdf` copy, `sha1` in place of `sha256`, the limit from `config/settings.yml`; `pdfinfo.py` is not written. `download.py` today keeps
 only files starting `%PDF-`, backs off 1 h to 7 days, and stops at 5.
 
-### 5.4 `pack` and `push` (HuggingFace)
+### 5.4 `hf_zip` and `push` (HuggingFace)
 
 Not run in stages 1 and 2 (§10): until stage 3 the PDFs stay in `import/pdfs/` and the dataset is only read.
 **Only PDFs `pdfinfo` has read** are packed: downloadinfo `success` with `pdf_check: valid`, and pdfinfo `success`.
 A PDF downloaded and not yet read waits for `pdfinfo`; it is never pushed unread.
 
-1. **`pack`:** for each `import/pdfs/<dept>/<YYYY-MM>/` with good PDFs, the month's zip is brought into
+1. **`hf_zip`:** for each `import/pdfs/<dept>/<YYYY-MM>/` with good PDFs, the month's zip is brought into
    `LFS/mahGRs/pdfs/<dept>/` (`hf download --include "pdfs/<dept>/<YYYY-MM>.zip"`, when the files list names that
    month); the PDFs it lacks are added as **stored** members, names sorted, times fixed; members already there are
    never rewritten nor replaced; `<dept>_files.txt` and `<dept>_index.tsv` rewritten from the zips.
-2. **One writer:** the dataset's `<dept>_files.txt` is downloaded again and compared with the one `pack` started
+2. **One writer:** the dataset's `<dept>_files.txt` is downloaded again and compared with the one `hf_zip` started
    from; if another writer changed it, the push stops.
 3. **`hf upload`** of the changed zips, files lists and indexes, then the infos, in commits of under 100 files (one
    `hf upload` a department; `hf upload-large-folder` if a commit would hold more).
@@ -367,7 +433,7 @@ A PDF downloaded and not yet read waits for `pdfinfo`; it is never pushed unread
    stay, hfinfo is not `success`, and the job keeps them in its artifact (§8.3) for the next run to push.
 
 **The byte index, `pdfs/<dept>/<dept>_index.tsv`:** one per department, beside `<dept>_files.txt`, written in the
-same commit. It is written whole, from all the department's zips at once: first in stage 1b, then by every `pack`
+same commit. It is written whole, from all the department's zips at once: first in stage 1b, then by every `hf_zip`
 (which has the department's zips, or their member lists, to hand). A line a PDF:
 
 ```
@@ -382,6 +448,13 @@ files list stays as it is: the departments' template reads it.
 
 ### 5.5 `wayback`
 
+**Built December 4** (`wayback.py`, from `cabsec2`'s): Save Page Now 2 by jobs. A capture is submitted and its
+`job_id` saved at once (`status: pending`); at most `wayback_in_flight` (4) jobs open, each asked about until done; a
+job still open at the end of a run is asked about by the next, never submitted again. `make wayback CHECK=1` asks the
+Wayback index (CDX) first and records a capture with the same bytes (its digest is our SHA-1 in base32) as
+`found_existing`. A 429 or Save Page Now's open-session limit is waited out, not counted as a try; its daily limit
+stops submitting for the day.
+
 For each GR in scope without a Wayback copy, fewer than `wayback_attempts` tries (§7.5): the availability API first,
 and a snapshot of the source URL already there is recorded (`found_existing: true`) and not saved again. Otherwise
 Save Page Now 2: the job's id kept as `job_id` with `status: pending`, polled within the run and by the next run,
@@ -390,6 +463,12 @@ download was empty or corrupt is saved too. Scope: the daily job, the GRs downlo
 GR without a copy, newest first. Once a GR has a copy, later snapshots are the Wayback Machine's own business.
 
 ### 5.6 `archive`
+
+**Built December 4** (`archive.py`, from `cabsec2`'s, with the GR items' identifier, collection and metadata of
+`mahgetNewGRs`). **archive.org first, the Wayback URL after:** `make archive` uploads, with the Wayback URL when there
+is one and never waiting for it; `make archive_wayback` later writes only `wayback_url` to the items that lack it,
+nothing else of an old item touched. Wayback and archive.org may run at the same time as each other and as
+`download`: each writes only its own kind.
 
 For each GR in scope, fewer than `archive_attempts` tries (§7.5), after the Wayback job (its URLs read from the
 committed waybackinfos):
@@ -414,7 +493,7 @@ range request using the byte index (§5.4). Never the GR site again, never a who
   no zip), and `hfinfo` marks each listed member `success`. A GR listed is known whatever its other infos say.
 * **Never downloaded from the portal again:** `register` does not put a GR with hfinfo `success` in `pdfs.txt`, and
   `crawl`'s known-page stop counts it as known.
-* **Never uploaded to HuggingFace again:** `pack` adds only the members a zip lacks; a zip's existing members are not
+* **Never uploaded to HuggingFace again:** `hf_zip` adds only the members a zip lacks; a zip's existing members are not
   rewritten, so an unchanged month packs to the same bytes and `hf upload` sends nothing for it.
 * **archive.org and the Wayback Machine still checked:** the Wayback Machine needs only the source URL. archive.org
   needs the PDF: taken from its month zip, fetched with `hf download --include "pdfs/<dept>/<YYYY-MM>.zip"` into
@@ -422,7 +501,7 @@ range request using the byte index (§5.4). Never the GR site again, never a who
   concerns the GRs from June 1, 2025 already on HuggingFace (about 11,000, most already on archive.org); older ones are
   the weekly job's, newest first.
 * **A GR in a files list and also downloaded here** (listed again, or downloaded before a pull): the local copy is
-  removed by `pack`, the zip's member kept.
+  removed by `hf_zip`, the zip's member kept.
 
 ## 6. The infos: six kinds
 
@@ -592,7 +671,8 @@ that whose PDF is nowhere is the download backfill's (§8.4).
 
 ### 8.4 The download backfill: GRs older than the weekly window
 
-**Not built; taken up after stage 3** (§10). The weekly job looks back only 3 weeks, so that it always finishes in
+**Built December 4 (`make backfill`, `backfill.py`); run after stage 3** (§10). GRs marked `to_remove` on
+HuggingFace (empty or corrupt there, §10 1b) count as having no PDF, so the backfill fetches them too. The weekly job looks back only 3 weeks, so that it always finishes in
 time; the GRs older than that whose PDF is nowhere (14,636 on December 4: 14,522 the old crawler never downloaded,
 103 marked on HuggingFace but in no files list, the 71 found empty or corrupt on HuggingFace in 1b, and a few more)
 are this job's, not the weekly job's.
@@ -656,7 +736,7 @@ stage 3.
 | **1b** | **The PDFs on HuggingFace, in order, a department at a time, downloading only:** all the department's zips downloaded together (`hf download --include "pdfs/<dept>/*.zip"`); for every member its SHA-1 (checked against the old ones), its byte range and its pdfinfo; a member `pdfinfo` finds empty or corrupt is to come off HuggingFace (the rule of §5.3: its bytes kept as `.invalid.pdf` for archive.org, its download failed, to be fetched again from the site); a member not named `<record_key>.pdf` (the six of §5.2) is to be renamed. A zip needing either is rewritten here, corrected (names sorted, times fixed, stored), and **kept in `LFS/mahGRs/`**, listed in `LFS/mahGRs/to_upload.txt`; a zip needing nothing is deleted. The department's `<dept>_index.tsv` and, if changed, `<dept>_files.txt` written in `LFS/mahGRs/` from the corrected zips. About 138 GB downloaded in all, the largest department 11.4 GB, 374 GB free (December 3). A department finished is recorded, so a stopped run goes on with the next. **Nothing is uploaded to HuggingFace and nothing committed to git** until a person has reviewed 1b | the Mac, or here with HuggingFace allowed | every GR on HuggingFace has hfinfo `sha1`, a pdfinfo in the new shape and a line in its department's index; the corrected zips listed; reviewed |
 | 2 | **The crawl from October 1, 2026:** `crawl.py` and `parse.py` (§5.1), a trial of 2 or 3 pages, then the crawl to October 1; `register`, `download`, `pdfinfo` of the new GRs | the Mac | each department's count by month from October 2026: listed = downloaded |
 | 3 | **All five kinds in order:** the window's GRs on the Wayback Machine and archive.org (`wayback.py`, `archive.py`) | the Mac | waybackinfos and archiveinfos `success` (or past their limits, listed) for June 1, 2025 on |
-| 3b | **HuggingFace written, once, after stage 3:** the corrected zips of 1b (`to_upload.txt`), every department's index and files list, then the PDFs here packed into their month zips (`pack`, `push`), then the infos | the Mac | §7.4 in full: HuggingFace, archive.org and the Wayback Machine agree with the infos |
+| 3b | **HuggingFace written, once, after stage 3:** the corrected zips of 1b (`to_upload.txt`), every department's index and files list, then the PDFs here packed into their month zips (`hf_zip`, `push`), then the infos | the Mac | §7.4 in full: HuggingFace, archive.org and the Wayback Machine agree with the infos |
 | 3c | **The download backfill (§8.4):** the 14,636 old GRs with no PDF anywhere, from the site, run by hand over several runs | the Mac or GitHub Actions | each downloaded, or past its limit and listed |
 | 4 | **The jobs:** daily and weekly switched on (§8); the Wayback Machine and archive.org for GRs before June 2025 backfilled by the weekly job, newest first | GitHub Actions | |
 

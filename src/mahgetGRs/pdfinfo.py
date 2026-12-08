@@ -18,7 +18,7 @@ from pathlib import Path
 import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
-from mahgetGRs.lib.infos import InfoStore, now_utc, partition_month
+from mahgetGRs.lib.infos import InfoStore, now_utc, on_hf, partition_month
 
 SAVE_EVERY = 50
 PROGRESS_EVERY = 500
@@ -173,14 +173,16 @@ def needs_measuring(pdf: dict | None, dl: dict) -> bool:
 
 
 def run(infos_root: Path, pdfs_root: Path, since: str = "", max_records: int = 0, budget_seconds: float = 0,
-        force: bool = False) -> Counter:
+        force: bool = False, until: str = "") -> Counter:
     store = InfoStore(infos_root).load(kinds=("urlinfos", "downloadinfos", "pdfinfos", "hfinfos"))
     keys = []
     for key, url in store.rows["urlinfos"].items():
         if since and (url.get("gr_date") or "") < since:
             continue
+        if until and (url.get("gr_date") or "") >= until:
+            continue
         dl = store.get("downloadinfos", key)
-        if dl["status"] != "success" or store.get("hfinfos", key)["status"] == "success":
+        if dl["status"] != "success" or on_hf(store.get("hfinfos", key)):
             continue
         if not pdf_path(pdfs_root, url, key).exists():
             continue

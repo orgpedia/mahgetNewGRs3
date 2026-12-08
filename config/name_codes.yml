@@ -1,0 +1,25 @@
+# GRs the site lists under a name, not a numeric code (2012). Each has a record_key of digits that we gave it
+# (SPEC.md §5.2, rekeyed December 2026), and register takes it from here rather than make one from the name: the site
+# spells some names differently over time (spaces for underscores; a Marathi word where the old crawl had a ucode_).
+# Keyed by the code exactly as the site's listing gives it now (December 7, 2026).
+#   record_key  ours, never changed;  gr_date  the GR's;  former  the code our record had;  note  why
+rkvy:
+  record_key: "201211208936731625"
+  gr_date: "2012-11-20"
+  former: rkvy
+"Mregs-clerk in Panchat Samiti":
+  record_key: "201205154727041526"
+  gr_date: "2012-05-15"
+  former: Mregs-clerk_in_Panchat_Samiti
+  note: the site now writes it with spaces
+"शुध्दीपत्रक":
+  record_key: "201211192803342040"
+  gr_date: "2012-11-19"
+  former: ucode_422fd103b2e591a71fa8
+  note: Finance, Corrigendum of Diwali Bumper Draw; the old crawl had no code, so a ucode_ was made
+"परिपत्राक":
+  record_key: "201211084893115282"
+  gr_date: "2012-11-08"
+  former: ucode_efea6ec85db6569c70d4
+  note: Finance, Maharashtra State Lottery, procedure for periodical programme
+# Not on the site any more (December 7, 2026): GR_19.11 (201211192067024520), Gr_13 (201211091876595657).

@@ -86,3 +86,23 @@ def test_empty_and_corrupt_kept_for_archive(tmp_path, monkeypatch):
     assert after.get("downloadinfos", "202602020000000003")["error"] == "corrupt"
     assert (pdfs / "mahfin" / "2026-02" / "202602020000000003.invalid.pdf").exists()
     assert not list(pdfs.rglob("*0003.pdf"))
+
+
+def test_until_and_to_remove(tmp_path, monkeypatch):
+    _no_sleep(monkeypatch)
+    infos, pdfs = tmp_path / "infos", tmp_path / "pdfs"
+    store = InfoStore(infos)
+    _gr(store, "201001010000000001", "2010-01-01")                       # old, nowhere: the backfill's
+    _gr(store, "201002010000000002", "2010-02-01", hf="success")         # on HuggingFace but corrupt: to come off
+    hf = store.get("hfinfos", "201002010000000002"); hf["to_remove"] = "corrupt"; store.put("hfinfos", hf)
+    _gr(store, "201003010000000003", "2010-03-01", hf="success")         # on HuggingFace: skipped
+    _gr(store, "202612010000000004", "2026-12-01")                       # recent: the daily job's
+    store.save()
+    store = InfoStore(infos).load()
+    assert download.select(store, pdfs, "", 10, until="2026-11-13") == ["201002010000000002", "201001010000000001"]
+
+
+def test_backfill_window():
+    from datetime import date
+    from mahgetGRs import backfill
+    assert backfill.window_start(Settings(weekly_days=21), date(2026, 12, 4)) == "2026-11-13"

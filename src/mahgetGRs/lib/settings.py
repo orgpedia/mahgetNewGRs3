@@ -22,6 +22,11 @@ class Settings:
     daily_days: int = 7
     weekly_days: int = 60
     artifact_retention_days: int = 14
+    wayback_reuse_days: int = 30
+    wayback_poll_timeout_seconds: float = 600
+    wayback_in_flight: int = 4
+    archive_collection: str = "maharashtragr"
+    archive_backoff_seconds: float = 3600
     legacy_fonts: tuple[str, ...] = field(default_factory=tuple)
 
     def attempts(self, service: str, override: int = 0) -> int:

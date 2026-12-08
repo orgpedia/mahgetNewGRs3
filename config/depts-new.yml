@@ -14,7 +14,7 @@
 
 mahagri2026:
   name_en: Agriculture Department
-  names_listed: ["Agriculture Department", "Agriculture Department (Since 24-June-2026)"]
+  names_listed: ["Agriculture Department", "Agriculture Department (Since 24-June-2026)", "कृषी विभाग (२४ जून २०२६ पासून)", "Agriculture Department (From 24-June-2026)"]
   form_option: "46"
   portal_from: "2026-06-24"
   split_from: mahagri
@@ -25,7 +25,7 @@ mahagri2026:
 
 mahahdf2026:
   name_en: Animal Husbandry, Dairy Development and Fisheries Department
-  names_listed: ["Animal Husbandry, Dairy Development & Fisheries Department", "Animal Husbandry, Dairy Development & Fisheries Department (Since 24-June-2026)"]
+  names_listed: ["Animal Husbandry, Dairy Development & Fisheries Department", "Animal Husbandry, Dairy Development & Fisheries Department (Since 24-June-2026)", "पशुसंवर्धन, दुग्धव्यवसाय विकास व मत्स्यव्यवसाय विभाग (२४ जून २०२६ पासून)", "Animal Husbandry, Dairy Development & Fisheries Department (From 24-June-2026)"]
   form_option: "45"
   portal_from: "2026-06-24"
   split_from: mahagri
@@ -38,7 +38,7 @@ mahahdf2026:
 
 mahcoop2026:
   name_en: Co-operation Department
-  names_listed: ["Co-operation Department"]
+  names_listed: ["Co-operation Department", "सहकार विभाग (२४ जून २०२६ पासून)", "Co-operation Department (From 24-June-2026)"]
   form_option: "47"
   portal_from: "2026-06-24"
   split_from: mahcoop
@@ -49,8 +49,13 @@ mahcoop2026:
 
 mahmkt2026:
   name_en: Marketing Department
-  names_listed: ["Marketing Department", "Marketing Department (Since 24-June-2026)"]
-  form_option: "36"  # to check: the English list has 36 Marketing, the Marathi list 36 वस्त्रोद्योग (Textiles), 56 पणन
+  # The site's ENGLISH labels for Marketing and Textiles are swapped, in its department list and in its listing rows
+  # (seen December 7, 2026): a GR about handloom weavers, code ...36, is "Marketing Department" in English and
+  # "वस्त्रोद्योग विभाग" (Textiles) in Marathi. The Marathi labels are right, and a code ends in its department's portal
+  # option (36 Textiles, 56 Marketing). So the English names are listed under both departments, ambiguous on purpose:
+  # register files such a GR by the code's last two digits, right whether or not the site fixes its labels.
+  names_listed: ["पणन विभाग (२४ जून २०२६ पासून)", "Marketing Department", "Marketing Department (Since 24-June-2026)", "Marketing Department (From 24-June-2026)", "Textiles Department", "Textiles Department (Since 24-June-2026)", "Textiles Department (From 24-June-2026)"]
+  form_option: "56"
   portal_from: "2026-06-24"
   split_from: mahcoop
   masthead:
@@ -60,8 +65,8 @@ mahmkt2026:
 
 mahtex2026:
   name_en: Textiles Department
-  names_listed: ["Textiles Department"]
-  form_option: "56"  # to check: see mahmkt2026
+  names_listed: ["वस्त्रोद्योग विभाग (२४ जून २०२६ पासून)", "Marketing Department", "Marketing Department (Since 24-June-2026)", "Marketing Department (From 24-June-2026)", "Textiles Department", "Textiles Department (Since 24-June-2026)", "Textiles Department (From 24-June-2026)"]  # see mahmkt2026
+  form_option: "36"
   portal_from: "2026-06-24"
   split_from: mahcoop
   masthead:
@@ -73,7 +78,7 @@ mahtex2026:
 
 mahind2026:
   name_en: Industries and Mining Department
-  names_listed: ["Industries and Mining Department"]
+  names_listed: ["Industries and Mining Department", "उद्योग व खनिकर्म विभाग (२४ जून २०२६ पासून)", "Industries and Mining Department (From 24-June-2026)"]
   form_option: "52"
   portal_from: "2026-06-24"
   split_from: mahind
@@ -84,7 +89,7 @@ mahind2026:
 
 mahenergy2026:
   name_en: Energy Department
-  names_listed: ["Energy Department"]
+  names_listed: ["Energy Department", "ऊर्जा विभाग (२४ जून २०२६ पासून)", "Energy Department (From 24-June-2026)"]
   form_option: "53"
   portal_from: "2026-06-24"
   split_from: mahind
@@ -95,7 +100,7 @@ mahenergy2026:
 
 mahlabour2026:
   name_en: Labour Department
-  names_listed: ["Labour Department", "Labour Department (Since 24-June-2026)"]
+  names_listed: ["Labour Department", "Labour Department (Since 24-June-2026)", "कामगार विभाग (२४ जून २०२६ पासून)", "Labour Department (From 24-June-2026)"]
   form_option: "54"
   portal_from: "2026-06-24"
   split_from: mahind
@@ -108,7 +113,7 @@ mahlabour2026:
 
 mahmed2026:
   name_en: Medical Education Department
-  names_listed: ["Medical Education Department"]
+  names_listed: ["Medical Education Department", "वैद्यकीय शिक्षण विभाग (२४ जून २०२६ पासून)", "Medical Education Department (From 24-June-2026)"]
   form_option: "51"
   portal_from: "2026-06-24"
   split_from: mahmed
@@ -119,7 +124,7 @@ mahmed2026:
 
 mahfda2026:
   name_en: Food and Drug Administration Department
-  names_listed: ["Food and Drug Administration Department"]
+  names_listed: ["Food and Drug Administration Department", "अन्न व औषध प्रशासन (२४ जून २०२६ पासून)", "Food and Drug Administration Department (From 24-June-2026)"]
   form_option: "55"
   portal_from: "2026-06-24"
   split_from: mahmed
@@ -132,7 +137,7 @@ mahfda2026:
 
 mahrev2026:
   name_en: Revenue Department
-  names_listed: ["Revenue Department"]
+  names_listed: ["Revenue Department", "महसूल विभाग(भूसंपादन सह)विभाग (२४ जून २०२६ पासून)", "Revenue Department (From 24-June-2026)"]
   form_option: "48"
   portal_from: "2026-06-24"
   split_from: mahrev
@@ -143,7 +148,7 @@ mahrev2026:
 
 mahforest2026:
   name_en: Forest Department
-  names_listed: ["Forest Department"]
+  names_listed: ["Forest Department", "वन विभाग (२४ जून २०२६ पासून)", "Forest Department (From 24-June-2026)"]
   form_option: "40"
   portal_from: "2026-06-24"
   split_from: mahrev
@@ -154,7 +159,7 @@ mahforest2026:
 
 mahrelief2026:
   name_en: Relief and Rehabilitation Department
-  names_listed: ["Relief and Rehabilitation Department", "Relief and Rehabilitation Department(Since 24-June-2026)"]
+  names_listed: ["Relief and Rehabilitation Department", "Relief and Rehabilitation Department(Since 24-June-2026)", "मदत व पुनर्वसन विभाग (२४ जून २०२६ पासून)", "Relief and Rehabilitation Department(From 24-June-2026)"]
   form_option: "41"
   portal_from: "2026-06-24"
   split_from: mahrev  # by its name: Relief and Rehabilitation was a part of Revenue and Forest
@@ -167,7 +172,7 @@ mahrelief2026:
 
 mahedu2026:
   name_en: School Education Department
-  names_listed: ["School Education Department", "School Education Department (Since 24-June-2026)"]
+  names_listed: ["School Education Department", "School Education Department (Since 24-June-2026)", "शालेय शिक्षण विभाग (२४ जून २०२६ पासून)", "School Education Department (From 24-June-2026)"]
   form_option: "49"
   portal_from: "2026-06-24"
   split_from: mahedu
@@ -178,7 +183,7 @@ mahedu2026:
 
 mahsports2026:
   name_en: Sports Department
-  names_listed: ["Sports Department", "Sports Department (Since 24-June-2026)"]
+  names_listed: ["Sports Department", "Sports Department (Since 24-June-2026)", "क्रीडा विभाग (२४ जून २०२६ पासून)", "Sports Department (From 24-June-2026)"]
   form_option: "42"
   portal_from: "2026-06-24"
   split_from: mahedu
@@ -191,7 +196,7 @@ mahsports2026:
 
 mahtour2026:
   name_en: Tourism Department
-  names_listed: ["Tourism Department", "Tourism Department (Since 24-June-2026)"]
+  names_listed: ["Tourism Department", "Tourism Department (Since 24-June-2026)", "पर्यटन विभाग (२४ जून २०२६ पासून)", "Tourism Department (From 24-June-2026)"]
   form_option: "50"
   portal_from: "2026-06-24"
   split_from: mahtour
@@ -202,7 +207,7 @@ mahtour2026:
 
 mahcult2026:
   name_en: Cultural Affairs Department
-  names_listed: ["Cultural Affairs Department", "Cultural Affairs Department (Since 24-June-2026)"]
+  names_listed: ["Cultural Affairs Department", "Cultural Affairs Department (Since 24-June-2026)", "सांस्कृतिक कार्य विभाग (२४ जून २०२६ पासून)", "Cultural Affairs Department (From 24-June-2026)"]
   form_option: "43"
   portal_from: "2026-06-24"
   split_from: mahtour
@@ -215,7 +220,7 @@ mahcult2026:
 
 mahipr2026:
   name_en: Information and Public Relations Department
-  names_listed: ["Information and Public Relations Department"]
+  names_listed: ["Information and Public Relations Department", "माहिती व जनसंपर्क विभाग (२४ जून २०२६ पासून)", "Information and Public Relations Department (From 24-June-2026)"]
   form_option: "38"
   portal_from: "2026-06-24"
   split_from: mahadmin  # by its name: Information and Public Relations was a part of General Administration
@@ -226,7 +231,7 @@ mahipr2026:
 
 mahprotocol2026:
   name_en: Protocol Department
-  names_listed: ["Protocol Department"]
+  names_listed: ["Protocol Department", "राजशिष्टाचार विभाग (२४ जून २०२६ पासून)", "Protocol Department (From 24-June-2026)"]
   form_option: "37"
   portal_from: "2026-06-24"
   split_from: mahadmin  # by its name: Protocol was a part of General Administration
@@ -239,7 +244,7 @@ mahprotocol2026:
 
 mahtransport2026:
   name_en: Transport Department
-  names_listed: ["Transport Department", "Transport Department (Since 24-June-2026)"]
+  names_listed: ["Transport Department", "Transport Department (Since 24-June-2026)", "परिवहन विभाग (२४ जून २०२६ पासून)", "Transport Department (From 24-June-2026)"]
   form_option: "39"
   portal_from: "2026-06-24"
   split_from: mahhome  # by its name: Transport was a part of Home

@@ -20,9 +20,9 @@ wayback_attempts: 5
 archive_attempts: 3
 
 # --- Being gentle with the sites -------------------------------------------------------------------------------
-# A random pause between these two numbers of seconds before every request to the GR site (a download, a click on
-# Next). Do not lower the minimum below 1.
-pause_seconds: [1, 4]
+# The pause before every request to the GR site (a download, a click on Next), in seconds: random between the two
+# numbers, or exactly that when they are equal. Do not lower the minimum below 1. [1, 1] since December 5, 2026.
+pause_seconds: [1, 1]
 
 # The pause before a download's second go, within the same try.
 second_go_pause_seconds: 30
@@ -41,6 +41,23 @@ timeout_seconds: 60
 # Stage runs by hand give their own window with SINCE=YYYY-MM-DD.
 daily_days: 7
 weekly_days: 21
+
+# --- The Wayback Machine ---------------------------------------------------------------------------------------
+# Save Page Now reuses a capture of the URL newer than this many days instead of capturing again.
+wayback_reuse_days: 30
+# Seconds a run keeps asking about one capture job; a job still open then stays `pending` (with its job_id) and the
+# next run asks again, so a capture is never submitted twice.
+wayback_poll_timeout_seconds: 600
+# Capture jobs open at once. Save Page Now limits a user's open sessions: a refusal for that is waited out, not
+# counted as a try.
+wayback_in_flight: 4
+
+# --- archive.org -----------------------------------------------------------------------------------------------
+# The collection items go to: the one mahgetNewGRs and mahgetGR uploaded to, so all the GRs are together.
+archive_collection: maharashtragr
+# archive.org busy ("Please reduce your request rate", its queue over the global limit): the wait before the same GR
+# is tried again, in seconds, added to what archive.org asks (Retry-After) if it says. A wait is not a try.
+archive_backoff_seconds: 3600
 
 # --- Jobs ------------------------------------------------------------------------------------------------------
 # GitHub Actions artifacts that carry the PDFs between jobs (SPEC.md §8.3) are deleted as soon as their PDFs are on

@@ -34,6 +34,7 @@ class DeptsError(Exception):
 
 class Depts:
     def __init__(self, config_dir: str | Path = "config"):
+        self.config_dir = Path(config_dir)
         self.entries: dict[str, dict] = {}
         for file_name in DEPTS_FILES:
             data = yaml.safe_load((Path(config_dir) / file_name).read_text(encoding="utf-8")) or {}
@@ -60,6 +61,19 @@ class Depts:
 
     def candidates(self, listed_name: str | None) -> list[str]:
         return sorted(self._names.get(_name_key(listed_name), ()))
+
+    def option_of(self, code: str) -> str:
+        return f"{int(self.entries[code]['form_option']):02d}"
+
+    def code_for(self, listed_name: str | None, unique_code: str | None = None) -> str | None:
+        """Our code for a listed name; a name on two departments (on purpose: Marketing and Textiles, whose English
+        labels the site swaps) is settled by the code's last two digits, its department's portal option."""
+        codes = self.candidates(listed_name)
+        if len(codes) == 1:
+            return codes[0]
+        digits = re.sub(r"\D", "", unique_code or "")
+        fits = [c for c in codes if len(digits) == 18 and self.option_of(c) == digits[-2:]]
+        return fits[0] if len(fits) == 1 else None
 
     def code_for_name(self, listed_name: str | None) -> str | None:
         """Our code for a name as the listing shows it; None if no department or more than one has it."""

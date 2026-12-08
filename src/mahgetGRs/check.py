@@ -14,7 +14,7 @@ from pathlib import Path
 from mahgetGRs.lib.depts import Depts
 import re
 
-from mahgetGRs.lib.infos import KINDS, STATUS_KINDS, STATUSES, UNKNOWN, InfoStore, is_record_key, partition_month
+from mahgetGRs.lib.infos import KINDS, STATUS_KINDS, STATUSES, UNKNOWN, InfoStore, is_record_key, on_hf, partition_month
 from mahgetGRs.onetime.import_mah2024 import pdf_path
 
 PDF_NAME_RE = re.compile(r"^\d+(\.invalid)?\.pdf$")
@@ -31,7 +31,7 @@ def _cell(row: Counter, column: str) -> str:
 
 def where_is_pdf(store: InfoStore, key: str, pdfs_root: Path) -> str:
     """'on_hf', 'here', or 'missing' (with where it can be fetched from)."""
-    if store.get("hfinfos", key)["status"] == "success":
+    if on_hf(store.get("hfinfos", key)):
         return "on_hf"
     url = store.get("urlinfos", key)
     if store.get("downloadinfos", key)["status"] == "success" and \

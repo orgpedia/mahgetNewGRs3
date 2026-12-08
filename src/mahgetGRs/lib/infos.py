@@ -17,7 +17,10 @@ from typing import Iterable, Iterator
 
 KINDS = ("urlinfos", "downloadinfos", "pdfinfos", "hfinfos", "waybackinfos", "archiveinfos")
 STATUS_KINDS = tuple(kind for kind in KINDS if kind != "urlinfos")
-STATUSES = ("not_attempted", "pending", "success", "failed")
+STATUSES = ("not_attempted", "pending", "success", "failed",
+            "packed",     # hfinfos: in a month zip in LFS/, not pushed yet (make hf_zip)
+            "rejected",   # archiveinfos: archive.org refused the file; not tried again
+            "skipped")    # archiveinfos: the PDF is empty or corrupt; archive.org takes none
 UNKNOWN = "unknown"
 
 LONG_DIGITS_RE = re.compile(r"\d{16,22}")
@@ -64,6 +67,11 @@ def make_record_key(code: str | None, url: str | None = None, gr_date: str | Non
     return date + f"{int(hashlib.sha1(code.encode('utf-8')).hexdigest(), 16) % 10**10:010d}"
 
 
+def on_hf(hf: dict | None) -> bool:
+    """On HuggingFace and staying there: hfinfo ``success`` and not marked ``to_remove`` (empty or corrupt, §10)."""
+    return bool(hf) and hf.get("status") == "success" and not hf.get("to_remove")
+
+
 def parse_gr_date(text: str | None) -> str:
     """'29-09-2026', '29/09/2026' or '2026-09-29' → '2026-09-29'; anything else → ''."""
     text = (text or "").strip().rstrip(".")
@@ -103,7 +111,9 @@ class InfoStore:
     """The infos under one root, read by kind, department and year, written back atomically.
 
     ``put`` marks a file to write; ``save`` writes only those files. A file written that was not read first is
-    read and merged before it is written, so a partial load never drops lines.
+    read and merged before it is written, so a partial load never drops lines. A file read, then changed on disk by
+    another program before this one writes it (two programs at once: register while wayback runs, December 2026), is
+    read again first: its lines for GRs this store does not know are kept, so no program drops another's new rows.
     """
 
     def __init__(self, root: str | Path):
@@ -112,6 +122,7 @@ class InfoStore:
         self.where: dict[str, tuple[str, str]] = {}
         self._loaded: set[tuple[str, str, str]] = set()
         self._dirty: set[tuple[str, str, str]] = set()
+        self._seen: dict[tuple[str, str, str], tuple[int, int]] = {}  # a file read: its (mtime_ns, size) then
 
     # -- paths
     def path(self, dept: str, kind: str, year: str) -> Path:
@@ -147,6 +158,7 @@ class InfoStore:
                 if where != (dept, year):
                     raise InfoError(f"{path}:{line_no}: {key} in {where} and {(dept, year)}")
             self._loaded.add((dept, kind, year))
+            self._seen[(dept, kind, year)] = _stamp(path)
         return self
 
     def get(self, kind: str, key: str) -> dict | None:
@@ -186,6 +198,17 @@ class InfoStore:
                 self.rows[kind][new] = row
                 self._dirty.add((dept, kind, year))
 
+    def move(self, key: str, dept: str) -> None:
+        """File a GR under another department (same year) in every kind."""
+        old_dept, year = self.where[key]
+        if old_dept == dept:
+            return
+        self.where[key] = (dept, year)
+        for kind in KINDS:
+            if key in self.rows[kind]:
+                self._dirty.add((old_dept, kind, year))
+                self._dirty.add((dept, kind, year))
+
     def save(self) -> int:
         """Write every file changed since the last save; returns how many files were written."""
         by_file: dict[tuple[str, str, str], list[dict]] = {part: [] for part in self._dirty}
@@ -198,6 +221,14 @@ class InfoStore:
                     by_file[part].append(row)
         for (dept, kind, year), rows in by_file.items():
             path = self.path(dept, kind, year)
+            changed = (dept, kind, year) in self._loaded and path.exists() and \
+                _stamp(path) != self._seen.get((dept, kind, year))
+            if changed:  # another program wrote it since: its rows for GRs we do not know are kept
+                for line in path.read_text(encoding="utf-8").splitlines():
+                    if line.strip():
+                        old = json.loads(line)
+                        if old["record_key"] not in self.where:
+                            rows.append(old)
             if path.exists() and (dept, kind, year) not in self._loaded:
                 ours = {row["record_key"] for row in rows}
                 for line in path.read_text(encoding="utf-8").splitlines():
@@ -206,11 +237,22 @@ class InfoStore:
                         if old["record_key"] not in ours:
                             rows.append(old)
             rows.sort(key=lambda row: row["record_key"])
+            if not rows:  # every GR moved out of it
+                if path.exists():
+                    path.unlink()
+                self._loaded.add((dept, kind, year))
+                continue
             _write_jsonl_atomic(path, rows)
             self._loaded.add((dept, kind, year))
+            self._seen[(dept, kind, year)] = _stamp(path)
         written = len(by_file)
         self._dirty.clear()
         return written
+
+
+def _stamp(path: Path) -> tuple[int, int]:
+    st = path.stat()
+    return st.st_mtime_ns, st.st_size
 
 
 def _write_jsonl_atomic(path: Path, rows: list[dict]) -> None:

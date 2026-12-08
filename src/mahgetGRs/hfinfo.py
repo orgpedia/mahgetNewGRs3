@@ -3,7 +3,8 @@
 ``LFS/mahGRs/pdfs/<dept>/<dept>_files.txt`` (brought by ``make pull``) names every PDF in the department's month
 zips, ``<YYYY-MM>/<record_key>.pdf`` a line. The files lists are the truth: a GR they name is on HuggingFace
 (``path`` its month's zip, ``member`` the PDF), whatever its hfinfo said; a GR whose hfinfo said ``success`` and
-that no files list names is set back to ``not_attempted``. The loose files of ``pdfs/unknown/`` have no files list
+that no files list names is set back to ``not_attempted``. A GR ``packed`` here (``make hf_zip``: in a zip in ``LFS/``
+not pushed yet) is left as it is: the local files lists name it, the dataset does not yet. The loose files of ``pdfs/unknown/`` have no files list
 and are left as they are.
 """
 
@@ -57,6 +58,9 @@ def run(lfs_root: Path, infos_root: Path, pdfs_root: Path | None = None) -> Coun
         hf = store.get("hfinfos", key)
         if hf is None:
             counts["listed, not in the infos"] += 1
+            continue
+        if hf["status"] == "packed":
+            counts["packed here, not pushed yet: left as is"] += 1
             continue
         path, member = f"pdfs/{dept}/{month}.zip", f"{name}.pdf"
         if dept != store.where[key][0]:

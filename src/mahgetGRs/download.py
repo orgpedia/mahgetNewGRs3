@@ -23,7 +23,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from mahgetGRs.lib.hashes import sha1_b32_bytes
-from mahgetGRs.lib.infos import InfoStore, is_record_key, now_utc, partition_month
+from mahgetGRs.lib.infos import InfoStore, is_record_key, now_utc, on_hf, partition_month
 from mahgetGRs.lib.settings import Settings
 
 USER_AGENT = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
@@ -93,13 +93,17 @@ def pdf_path(pdfs_root: Path, url: dict, key: str) -> Path:
     return pdfs_root / url["department_code"] / partition_month(url["gr_date"]) / f"{key}.pdf"
 
 
-def select(store: InfoStore, pdfs_root: Path, since: str, limit: int, now: str | None = None) -> list[str]:
+def select(store: InfoStore, pdfs_root: Path, since: str, limit: int, now: str | None = None,
+           until: str = "") -> list[str]:
+    """GRs dated from `since` (and before `until`, if given) with no PDF on HuggingFace or here, under the limit,
+    not tried today; newest first."""
     now = now or now_utc()
     chosen = []
     for key, url in store.rows["urlinfos"].items():
-        if (url.get("gr_date") or "") < since:
+        gr_date = url.get("gr_date") or ""
+        if gr_date < since or (until and gr_date >= until):
             continue
-        if store.get("hfinfos", key)["status"] == "success":
+        if on_hf(store.get("hfinfos", key)):
             continue
         dl = store.get("downloadinfos", key)
         if dl["status"] == "success" and pdf_path(pdfs_root, url, key).exists():
@@ -114,14 +118,15 @@ def select(store: InfoStore, pdfs_root: Path, since: str, limit: int, now: str |
 
 
 def run(infos_root: Path, pdfs_root: Path, settings: Settings, since: str, max_records: int = 0,
-        budget_seconds: float = 0, max_attempts: int = 0, dry_run: bool = False) -> Counter:
+        budget_seconds: float = 0, max_attempts: int = 0, dry_run: bool = False, until: str = "") -> Counter:
     store = InfoStore(infos_root).load(kinds=("urlinfos", "downloadinfos", "hfinfos"))
     limit = settings.attempts("download", max_attempts)
-    keys = select(store, pdfs_root, since, limit)
+    keys = select(store, pdfs_root, since, limit, until=until)
     if max_records:
         keys = keys[:max_records]
     counts: Counter = Counter(selected=len(keys))
-    print(f"download: {len(keys)} GRs from {since}, newest first, fewer than {limit} tries", flush=True)
+    window = f"from {since or 'the start'}" + (f" to before {until}" if until else "")
+    print(f"download: {len(keys)} GRs {window}, newest first, fewer than {limit} tries", flush=True)
     if dry_run:
         return counts
 

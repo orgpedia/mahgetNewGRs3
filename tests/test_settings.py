@@ -10,7 +10,7 @@ CONFIG = Path(__file__).parent.parent / "config"
 def test_the_repository_settings_load():
     s = load_settings(CONFIG)
     assert (s.download_attempts, s.wayback_attempts, s.archive_attempts) == (10, 5, 3)
-    assert s.pause_seconds == (1.0, 4.0)
+    assert s.pause_seconds == (1.0, 1.0)
 
 
 def test_attempts_override():
