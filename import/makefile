@@ -112,13 +112,15 @@ download:
 publish:
 	@rc=0; for t in push_hf push_wayback push_archive; do $(MAKE) --no-print-directory $$t || rc=1; done; exit $$rc
 
-# hf_zip (the zips the dataset has and LFS/ lacks fetched first), check_lfs, then one commit: the zips, files lists and
-# indexes of to_upload.txt, the paths of to_delete.txt removed; then the files lists read back, hfinfo `packed` ->
+# hf_zip (the zips the dataset has and LFS/ lacks fetched first), check_lfs, then one commit: the zips and files lists
+# of to_upload.txt and every department's index (an index's byte ranges hold only for the zips sent with it; stage 1b
+# wrote all 33), the paths of to_delete.txt removed; then the files lists read back, hfinfo `packed` ->
 # `success`, the pushed PDFs removed from import/pdfs/; then the infos. Not run yet (December 8): try it with DRY_RUN=1.
 push_hf: hf_zip check_lfs
 	@if [ ! -s $(LFS)/to_upload.txt ] && [ ! -s $(LFS)/to_delete.txt ]; then echo 'push_hf: nothing packed to push'; else \
 	  $(if $(DRY_RUN),echo would run:) $(LOAD_ENV) $(HF) upload $(DATASET) $(LFS) . --repo-type dataset \
-	    $$(sed 's/^/--include=/' $(LFS)/to_upload.txt) $$( [ -s $(LFS)/to_delete.txt ] && sed 's/^/--delete=/' $(LFS)/to_delete.txt) \
+	    $$(sed 's/^/--include=/' $(LFS)/to_upload.txt) '--include=pdfs/*/*_index.tsv' \
+	    $$( [ -s $(LFS)/to_delete.txt ] && sed 's/^/--delete=/' $(LFS)/to_delete.txt) \
 	    --commit-message "PDFs: $$(date -u +%Y-%m-%d)" && \
 	  $(if $(DRY_RUN),true,mv $(LFS)/to_upload.txt $(LFS)/pushed-$$(date -u +%Y%m%dT%H%M).txt; rm -f $(LFS)/to_delete.txt); fi
 	$(if $(DRY_RUN),@true,$(LOAD_ENV) $(HF) download $(DATASET) --repo-type dataset --local-dir $(LFS) --include "pdfs/*/*_files.txt")
