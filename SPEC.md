@@ -1,18 +1,29 @@
 # mahgetNewGRs3: the Maharashtra GR crawler
 
-**Version:** 0.25 (December 8, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
-0.25: `make check_lfs` (LFS/mahGRs checked before a push, logs/check-lfs.md). archive.org: empty or corrupt PDFs are
+**Version:** 0.26 (December 8, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
+0.26: brought to `import.md` 1.2 (orgpedia/doc, `specs/import.md`), which it now builds on: everything under
+`import/` (`import/config/`, `import/src/mahgetgrs_import/`, `import/tests/`, `import/logs/`, `import/makefile`, included
+by the top makefile); the package and its command `mahgetgrs_import`, Python 3.12; the targets the story's (`import`,
+`crawl` with `register`, `download` with `pdfinfo`, `publish`: `push_hf`, `push_wayback`, `push_archive`;
+`archive_metadata`, `backfill WHAT=`, `status`, `daily`, `weekly`); `settings.yml` in blocks; `register` writes
+urlinfos only and no line means `not_attempted`; `download` checks each file as it comes and keeps no empty or
+corrupt one; `pdfinfo` measures only; hfinfo `to_remove` a status; `record_date` (the GR date that filed it) and
+`gr_date` the site's (no more `gr_date_site`); `first_seen_utc`, `last_seen_utc`, `listed`; `fill_missing` retired.
+The infos converted once (`make to_import_1_2`, December 8): 194,526 GRs; 36,838 hfinfos, 7,618 waybackinfos, 6,566
+archiveinfos and 651 pdfinfos lines that said only `not_attempted` dropped; 71 `to_remove`; 74 `.invalid.pdf`
+deleted. `push_hf` written, not run yet. Where the sections below give the old names, the makefile's are these.
+0.25: `make check_lfs` (LFS/mahGRs checked before a push, import/logs/check-lfs.md). archive.org: empty or corrupt PDFs are
 `skipped`, never uploaded (one goes up once a good PDF comes); a file archive.org refuses is `rejected` at once, final;
-moved GRs' items get their details written again (`metadata_stale`); `make archive LOCAL_ONLY=1`. Statuses `packed`,
+moved GRs' items get their details written again (`metadata_stale`); `make push_archive LOCAL_ONLY=1`. Statuses `packed`,
 `rejected`, `skipped` known to `make check`.
 0.24: `make hf_zip` built (§5.4): the valid PDFs here, GRs moved between departments, and the ten loose files of
 `pdfs/unknown/2025-05/` into their month zips in `LFS/mahGRs`; files lists and byte indexes written again; read back
 and checked; `to_upload.txt`, `to_delete.txt`; hfinfo `packed` until the push (`on_hf` false; `hfinfo` leaves it).
-`make pull` refuses while `to_upload.txt` lists anything (it would overwrite them).
+`make import` refuses while `to_upload.txt` lists anything (it would overwrite them).
 0.23: filing and keys, from the two-language crawls (§5.2, "Departments and keys"): the portal's English department
 names with their notes; Marketing and Textiles settled by the code's last two digits (the site swaps their English
 labels); Marathi wins when a GR's two rows disagree; one code, two GRs: a numeric suffix; name-codes from
-`config/name_codes.yml`; `gr_date_site`; `refile_by_code` for the 45 GRs filed by the swapped labels.
+`import/config/name_codes.yml`; `gr_date_site`; `refile_by_code` for the 45 GRs filed by the swapped labels.
 0.22: Part 2 without a captcha (`make crawl_dates`, `--from-date/--to-date`): the dates typed on page 1 (DD/MM/YYYY,
 "GR Issued Date"), then Next (they apply), then Previous (page 1 of the window); never the Search button. Every row
 checked to be in the window. Found by the recon of December 5: 1950-1960 181 GRs, January 2015 528, 2001-2020 85,033.
@@ -29,7 +40,7 @@ swapped there, filed by meaning: वस्त्रोद्योग → mahtex
 their PDFs; urlinfos keep each listing's language as `title_en/_mr`, `department_listed_en/_mr`, `source_url_en/_mr`
 (both used to match the GR's text), the main fields English.
 0.19: `wayback.py` (Save Page Now 2, from cabsec2) and `archive.py` (archive.org first, the Wayback URL added after) built (§5.5, §5.6).
-0.18: the download backfill built, `make backfill` (§8.4).
+0.18: the download backfill built, `make backfill WHAT=download` (§8.4).
 0.17: stage 2 built: `crawl.py` (Playwright), `parse.py`, `register.py`, `make stage2` (§4, §5.1, §5.2).
 0.16: the weekly job looks back 3 weeks; GRs older than that with no PDF go to a download backfill job of their own, after stage 3 (§8.2, §8.4); 1b run (§10).
 0.15: stage 1b downloads only, nothing uploaded nor committed until it is reviewed; corrected zips (the six renamed members, empty or corrupt members removed) prepared in `LFS/mahGRs/` and uploaded with every other HuggingFace write after stage 3 (§10).
@@ -42,7 +53,7 @@ their PDFs; urlinfos keep each listing's language as `title_en/_mr`, `department
 0.9: `pdfinfo` runs in the same job right after `download`, and decides what may go to HuggingFace: a PDF it
 cannot read is corrupt, is not pushed, and is downloaded again (§5.3, §5.4, §8).
 0.8: three scenarios and their constraints (§1); a try a day, a second go within it, limits a service in
-`config/settings.yml` (§7.1, §7.5); empty and corrupt files kept for archive.org, never on HuggingFace (§5.3); the
+`import/config/settings.yml` (§7.1, §7.5); empty and corrupt files kept for archive.org, never on HuggingFace (§5.3); the
 byte index for range requests (§5.4); SHA-1 in base32 everywhere (§6); the jobs in three and four parts, the PDFs
 between them as artifacts, never in git (§8).
 0.7: the infos in git, never the PDFs (§3.2, D1); PDFs downloaded from the GR site only, not from archive.org or
@@ -51,7 +62,7 @@ the Wayback Machine (§5.3); the next steps (§12).
 `mahgetGR` holds no PDFs.
 0.5: what `mahgetGR` holds (§2.1): its listing to October 2, 2026, its Wayback and archive.org records, the date
 filter's 2020 rows from October 2026; the listing's department names (§5.2); the crawl with Playwright (§5.1).
-0.4: the package `src/mahgetGRs`; HuggingFace through the `hf` command line, no Python program of its own; no
+0.4: the package `import/src/mahgetgrs_import`; HuggingFace through the `hf` command line, no Python program of its own; no
 combined `uploadinfos` for now; `import/` laid out as the dataset is (§3.1); the GRs already on HuggingFace (§5.7).
 0.3: the portal's dropdown read by option code, never by name (§5.1); the combined `uploadinfos` kept for the
 departments' template (§6); four stages, HuggingFace held back until the departments are ready (§10). 0.2: the
@@ -59,7 +70,8 @@ listing crawled whole, six kinds of info, the two jobs. 0.1 was `PLAN.md`.
 **Replaces** `mahgetNewGRs` as the crawler of `gr.maharashtra.gov.in` and the one writer of `pdfs/`, `infos/` and
 `crawl/` in the dataset `Orgpedia/mahGRs`. `mahgetNewGRs` is frozen: its schedule off; its records, up to February 5,
 2026, carried over once (§9); its code the source of this repository's (§3.3).
-**Follows** `doc/specs/docflow.md` Part N (§N22–§N34) and `doc/specs/mahgrs.md` §W6, §W9, except where this spec says.
+**Builds on** `doc/specs/import.md` 1.2 (orgpedia/doc) for everything in `import/`. **Follows** `doc/specs/docflow.md`
+Part N (§N22–§N34) and `doc/specs/mahgrs.md` §W6, §W9, except where this spec says.
 
 ---
 
@@ -140,16 +152,16 @@ mahgetNewGRs3/
   SPEC.md                        this file
   LICENSE
   makefile                       every command (§4)
-  pyproject.toml, uv.lock        the package `mahgetGRs`, Python 3.11, run with uv
+  pyproject.toml, uv.lock        the package `mahgetgrs_import`, Python 3.12 (.python-version), run with uv
   .env.example                   HF_TOKEN, IA_ACCESS_KEY, IA_SECRET_KEY (the real .env is not in git)
-  .gitignore                     import/pdfs/, import/crawl/, LFS/, logs/, .env, caches (import/infos/ is in git)
+  .gitignore                     import/pdfs/, import/crawl/, LFS/, import/logs/, .env, caches (import/infos/ is in git)
   config/
     depts.yml                    the 33 departments: form_option (the portal's code, the key, §5.1), name_en,
     depts-new.yml                the 20 departments of June 24, 2026     portal_until/from, split_*, masthead…
     settings.yml                 the limits of tries (§7.5), windows, pauses, budgets, artifacts' retention
-  src/mahgetGRs/
+  import/src/mahgetgrs_import/
     __init__.py
-    cli.py                       `mahgetGRs <program> [options]`: one subcommand a program, the same options everywhere
+    cli.py                       `mahgetgrs_import <program> [options]`: one subcommand a program, the same options everywhere
     crawl.py                     the listing: page 1, then Next, saving each page as fetched; the stop rules (§5.1)
     parse.py                     a saved page → rows: unique code, department (option code), GR date, title, PDF URL
     register.py                  rows → urlinfos (new GRs, last seen); a row in every other kind; import/pdfs.txt
@@ -167,7 +179,7 @@ mahgetNewGRs3/
       http.py                    one session; timeouts, retries with back-off, the circuit breaker (§7.2)
       budget.py                  --stop-by and --budget: no new record started after the time is up
       zips.py                    stored zips: names sorted, times fixed, members added without rewriting the others
-      runlog.py                  logs/<run_id>.jsonl: a line a record and outcome
+      runlog.py                  import/logs/<run_id>.jsonl: a line a record and outcome
     onetime/
       import_old_infos.py        the old infos → the six kinds (§9)
       import_mahgetgr.py         mahgetGR's listing, Wayback and archive.org records → the six kinds (§9)
@@ -186,7 +198,7 @@ mahgetNewGRs3/
   LFS/mahGRs/                    not in git: the dataset's local copy, written only by `hf download` and hf_zip.py
     pdfs/<dept>/<YYYY-MM>.zip, pdfs/<dept>/<dept>_files.txt, pdfs/<dept>/<dept>_index.tsv (§5.4),
     infos/<dept>/<kind>/<YYYY>.jsonl, crawl/<YYYY-MM>.zip
-  logs/                          not in git: logs/<run_id>.jsonl
+  import/logs/                          not in git: import/logs/<run_id>.jsonl
 
 **`import/` and the dataset have the same paths:** `import/pdfs/<dept>/<YYYY-MM>/` is packed into
 `pdfs/<dept>/<YYYY-MM>.zip`; `import/infos/<dept>/<kind>/<YYYY>.jsonl` is
@@ -194,7 +206,7 @@ mahgetNewGRs3/
 `import/crawl/<run_id>/` goes into `crawl/<YYYY-MM>.zip`. A path is never translated between the two.
 ```
 
-`<run_id>` is `<YYYY-MM-DD>T<HHMM>-<job>` (`2026-12-02T2147-stage1`). `<dept>` is a code of `config/depts*.yml`, or
+`<run_id>` is `<YYYY-MM-DD>T<HHMM>-<job>` (`2026-12-02T2147-stage1`). `<dept>` is a code of `import/config/depts*.yml`, or
 `unknown`.
 
 ### 3.2 What is in git and what on the dataset
@@ -227,13 +239,13 @@ mahgetNewGRs3/
 
 Variables: `SINCE=<YYYY-MM-DD>` or `DAYS=<n>` (the window), `DEPT=<code>` (one department, the programs after the
 crawl), `MAX=<n>` (records), `STOP_BY=<HH:MM>` (UTC), `BUDGET=<minutes>`, `SCOPE=new|all` (§8), `MAX_ATTEMPTS=<n>`
-(this run's limit of tries in place of `config/settings.yml`'s, §7.5), `VERBOSE=1`.
+(this run's limit of tries in place of `import/config/settings.yml`'s, §7.5), `VERBOSE=1`.
 
 | Command | Does |
 |---|---|
 | `make install` | `uv sync` |
 | `make test` | the tests |
-| `make pull` | `hf download Orgpedia/mahGRs --repo-type dataset --local-dir LFS/mahGRs --include "pdfs/*/*_files.txt" "infos/*"`; the infos copied into `import/infos/`; `hfinfo` |
+| `make import` | `hf download Orgpedia/mahGRs --repo-type dataset --local-dir LFS/mahGRs --include "pdfs/*/*_files.txt" "infos/*"`; the infos copied into `import/infos/`; `hfinfo` |
 | `make install_browser` | Chromium for Playwright, once on a machine |
 | `make stage2` | §10 stage 2: `crawl --since 2026-10-01`, `register`, `download`, `pdfinfo` |
 | `make crawl DAYS=7` | the listing from page 1 until the stop rules (§5.1); pages and rows in `import/crawl/<run_id>/` |
@@ -241,12 +253,12 @@ crawl), `MAX=<n>` (records), `STOP_BY=<HH:MM>` (UTC), `BUDGET=<minutes>`, `SCOPE
 | `make download` | the missing PDFs from the GR site, a try a GR a day (§5.3); downloadinfos |
 | `make pdfinfo` | pdfinfos of the PDFs downloaded and not yet read; the check before `push` (§5.3) |
 | `make hf_zip` | the PDFs of `import/pdfs/` into their month zips in `LFS/mahGRs/` (each zip fetched first with `hf download` if it is on the dataset and not here), the files lists rewritten |
-| `make push` | `hf_zip`; the one-writer check (§5.4); `hf upload` of the changed zips, files lists and infos; `hfinfo`; the pushed PDFs removed from `import/` |
-| `make wayback SCOPE=new` | Wayback copies (§5.5); waybackinfos. `CHECK=1`: the Wayback index asked first |
-| `make archive SCOPE=new` | archive.org items (§5.6): upload, replace bad files; the zips of GRs only on HuggingFace fetched first; archiveinfos |
-| `make archive_wayback` | the Wayback URL added to archive.org items that lack it (§5.6) |
+| `make push_hf` | `hf_zip`; the one-writer check (§5.4); `hf upload` of the changed zips, files lists and infos; `hfinfo`; the pushed PDFs removed from `import/` |
+| `make push_wayback SCOPE=new` | Wayback copies (§5.5); waybackinfos. `CHECK=1`: the Wayback index asked first |
+| `make push_archive SCOPE=new` | archive.org items (§5.6): upload, replace bad files; the zips of GRs only on HuggingFace fetched first; archiveinfos |
+| `make archive_metadata` | the Wayback URL added to archive.org items that lack it (§5.6) |
 | `make push_infos KINDS=…` | `hf upload` of only the named kinds' infos (a job that touched only those) |
-| `make check` | §7.4; a report in `logs/`, a failure exit if anything is wrong |
+| `make check` | §7.4; a report in `import/logs/`, a failure exit if anything is wrong |
 | `make status` | the README's table |
 
 The stage targets are for the first months; the daily and weekly jobs' targets (§8) are named when those jobs are
@@ -259,7 +271,7 @@ built.
 | `make old_mah2024` | the PDFs `mah2024` has and we lack, copied into `import/pdfs/` (§2.2); run again as it grows |
 | `make stage0` | `old_infos old_mahgetgr old_mah2024 check` (§10) |
 
-Each program also runs alone: `uv run mahgetGRs download --dept mahfin --max 50 --verbose`.
+Each program also runs alone: `uv run mahgetgrs_import download --dept mahfin --max 50 --verbose`.
 
 **HuggingFace only through the `hf` command line** (`huggingface_hub`'s CLI, pinned in `uv.lock`): `hf download`
 and `hf upload` are called from the makefile, with `--include` patterns, `--repo-type dataset`, and the dataset's
@@ -373,7 +385,7 @@ Found by the two-language crawls (the listing back to December 7, 2023, and the 
   change. A suffixed key equal to any key we hold or code a crawl saw, or a code later equal to a suffixed key, stops
   register: no collision, ever. December 7: 30 such GRs (29 in the date windows, 1 in the listing).
 * **Name-codes.** GRs the site lists under a name, not a number (2012), take the key we gave them from
-  `config/name_codes.yml` (the code as the site writes it now; the site respelled some, e.g. spaces for underscores).
+  `import/config/name_codes.yml` (the code as the site writes it now; the site respelled some, e.g. spaces for underscores).
 * **The site's date.** For a GR we have, ours is kept (it decides the year file and the month zip); where the site shows
   another, it is recorded as `gr_date_site` (121 GRs, December 7).
 * **The same code twice in one department, same link** (165 in the date windows): one GR; the first listing's titles in
@@ -410,7 +422,7 @@ replaces the invalid one: it goes to HuggingFace that night, and archive.org's i
 **Sources only from the GR site,** never from archive.org or the Wayback Machine.
 
 **Not yet in the code** (December 3): one try a day with a second go, `pdf_check` by opening the file, the
-`.invalid.pdf` copy, `sha1` in place of `sha256`, the limit from `config/settings.yml`; `pdfinfo.py` is not written. `download.py` today keeps
+`.invalid.pdf` copy, `sha1` in place of `sha256`, the limit from `import/config/settings.yml`; `pdfinfo.py` is not written. `download.py` today keeps
 only files starting `%PDF-`, backs off 1 h to 7 days, and stops at 5.
 
 ### 5.4 `hf_zip` and `push` (HuggingFace)
@@ -450,7 +462,7 @@ files list stays as it is: the departments' template reads it.
 
 **Built December 4** (`wayback.py`, from `cabsec2`'s): Save Page Now 2 by jobs. A capture is submitted and its
 `job_id` saved at once (`status: pending`); at most `wayback_in_flight` (4) jobs open, each asked about until done; a
-job still open at the end of a run is asked about by the next, never submitted again. `make wayback CHECK=1` asks the
+job still open at the end of a run is asked about by the next, never submitted again. `make push_wayback CHECK=1` asks the
 Wayback index (CDX) first and records a capture with the same bytes (its digest is our SHA-1 in base32) as
 `found_existing`. A 429 or Save Page Now's open-session limit is waited out, not counted as a try; its daily limit
 stops submitting for the day.
@@ -465,8 +477,8 @@ GR without a copy, newest first. Once a GR has a copy, later snapshots are the W
 ### 5.6 `archive`
 
 **Built December 4** (`archive.py`, from `cabsec2`'s, with the GR items' identifier, collection and metadata of
-`mahgetNewGRs`). **archive.org first, the Wayback URL after:** `make archive` uploads, with the Wayback URL when there
-is one and never waiting for it; `make archive_wayback` later writes only `wayback_url` to the items that lack it,
+`mahgetNewGRs`). **archive.org first, the Wayback URL after:** `make push_archive` uploads, with the Wayback URL when there
+is one and never waiting for it; `make archive_metadata` later writes only `wayback_url` to the items that lack it,
 nothing else of an old item touched. Wayback and archive.org may run at the same time as each other and as
 `download`: each writes only its own kind.
 
@@ -489,7 +501,7 @@ range request using the byte index (§5.4). Never the GR site again, never a who
 
 153,571 PDFs are in the dataset's month zips (§2). For each of them:
 
-* **Known from the files lists,** not from the infos: `make pull` fetches every `<dept>_files.txt` (34 small files,
+* **Known from the files lists,** not from the infos: `make import` fetches every `<dept>_files.txt` (34 small files,
   no zip), and `hfinfo` marks each listed member `success`. A GR listed is known whatever its other infos say.
 * **Never downloaded from the portal again:** `register` does not put a GR with hfinfo `success` in `pdfs.txt`, and
   `crawl`'s known-page stop counts it as known.
@@ -574,7 +586,7 @@ OCR. One record per PDF.
   the old counts were more than double (December 3: 1,732 against 3,966, and 1,030 against 2,249, on two GRs).
 * **8-bit fonts are spotted by name.** pdfium does not give a font's type, and the PDF's font flags are the same for
   the old 8-bit fonts and the Unicode ones (32 on every font tried), while the 8-bit fonts' text may come out as
-  Devanagari. So `config/settings.yml` lists the 8-bit font families (`legacy_fonts`: `DVOT-`, `Kruti Dev`,
+  Devanagari. So `import/config/settings.yml` lists the 8-bit font families (`legacy_fonts`: `DVOT-`, `Kruti Dev`,
   `Shivaji`…, each with a comment), and `check` and the reports match `fonts[].name` against it, the `ABCDEE+`
   subset prefix ignored. A new 8-bit font is added to the list when a person finds one.
 * **What the old pdfinfos had, and where it is now:** `file_size` is downloadinfos' `size`; `has_any_page_image` is
@@ -621,7 +633,7 @@ OCR. One record per PDF.
 * the GRs past a limit, listed by service, for a person.
 * the counts by department and month: listed, downloaded, on HuggingFace, on archive.org, on the Wayback Machine.
 
-### 7.5 `config/settings.yml`
+### 7.5 `import/config/settings.yml`
 
 The settings a person changes, each with a comment long enough to act on in a hurry, without reading the code:
 
@@ -671,7 +683,7 @@ that whose PDF is nowhere is the download backfill's (§8.4).
 
 ### 8.4 The download backfill: GRs older than the weekly window
 
-**Built December 4 (`make backfill`, `backfill.py`); run after stage 3** (§10). GRs marked `to_remove` on
+**Built December 4 (`make backfill WHAT=download`, `backfill.py`); run after stage 3** (§10). GRs marked `to_remove` on
 HuggingFace (empty or corrupt there, §10 1b) count as having no PDF, so the backfill fetches them too. The weekly job looks back only 3 weeks, so that it always finishes in
 time; the GRs older than that whose PDF is nowhere (14,636 on December 4: 14,522 the old crawler never downloaded,
 103 marked on HuggingFace but in no files list, the 71 found empty or corrupt on HuggingFace in 1b, and a few more)
@@ -679,7 +691,7 @@ are this job's, not the weekly job's.
 
 | | |
 |---|---|
-| **Runs** | by hand (`workflow_dispatch`, or `make backfill` on the Mac), never on the daily and weekly jobs' days and hours: one run at a time, in the same concurrency group (§7.3) |
+| **Runs** | by hand (`workflow_dispatch`, or `make backfill WHAT=download` on the Mac), never on the daily and weekly jobs' days and hours: one run at a time, in the same concurrency group (§7.3) |
 | **Does** | `download` (§5.3) of every GR dated before the weekly window with no PDF on HuggingFace or here, under `download_attempts`, newest first, a try a GR a day like every download; then `pdfinfo`, then `push`, as the daily `fetch` |
 | **Budget** | 5.5 h a run; a run stops cleanly and the next goes on (one pass over 14,636 GRs at a 1 to 4 second pause is about 15 hours) |
 | **Done when** | every such GR is downloaded, or past its limit of tries and listed by `make check` for a person (many old URLs may answer 404) |
@@ -713,7 +725,7 @@ again. The 10 GRs of `unknown` are given their department by their listed name (
 
 **`make old_mah2024`:** see §2.2.
 
-**Stage 0, run December 2** (`logs/check-stage0.md`): 172,210 records from `mahgetNewGRs` and 11,814 new from
+**Stage 0, run December 2** (`import/logs/check-stage0.md`): 172,210 records from `mahgetNewGRs` and 11,814 new from
 `mahgetGR` (11,806 of 2026, 8 of 2020), 184,024 in all; every department name matched. For June 1, 2025 to October 2,
 2026: 23,151 GRs, 11,345 on HuggingFace, 1,823 copied here from `mah2024`, 9,983 missing: 9,806 on archive.org,
 112 on the Wayback Machine only, 65 on neither (the portal).
@@ -731,8 +743,8 @@ stage 3.
 
 | Stage | Does | Runs | Done when |
 |---|---|---|---|
-| 0 | `make stage0`: the old records in the six kinds, the PDFs `mah2024` has (§9); `make pull` and `hfinfo`; `make download` of the window's missing PDFs | done, December 2 and 3 | no problem in the check; 1,364 downloaded, 6 failed (404) |
-| **1a** | **The PDFs here, in order:** `config/settings.yml`; `pdfinfo` (§6.1) over every PDF here, which sorts them valid, empty or corrupt; `download` brought to §5.3; SHA-1 in base32 for every PDF here and in place of the old hex ones (§6) | here, offline | every PDF here has downloadinfo `success` with `pdf_check` and `sha1`, and a pdfinfo in the new shape; the rest `.invalid.pdf`; committed |
+| 0 | `make stage0`: the old records in the six kinds, the PDFs `mah2024` has (§9); `make import` and `hfinfo`; `make download` of the window's missing PDFs | done, December 2 and 3 | no problem in the check; 1,364 downloaded, 6 failed (404) |
+| **1a** | **The PDFs here, in order:** `import/config/settings.yml`; `pdfinfo` (§6.1) over every PDF here, which sorts them valid, empty or corrupt; `download` brought to §5.3; SHA-1 in base32 for every PDF here and in place of the old hex ones (§6) | here, offline | every PDF here has downloadinfo `success` with `pdf_check` and `sha1`, and a pdfinfo in the new shape; the rest `.invalid.pdf`; committed |
 | **1b** | **The PDFs on HuggingFace, in order, a department at a time, downloading only:** all the department's zips downloaded together (`hf download --include "pdfs/<dept>/*.zip"`); for every member its SHA-1 (checked against the old ones), its byte range and its pdfinfo; a member `pdfinfo` finds empty or corrupt is to come off HuggingFace (the rule of §5.3: its bytes kept as `.invalid.pdf` for archive.org, its download failed, to be fetched again from the site); a member not named `<record_key>.pdf` (the six of §5.2) is to be renamed. A zip needing either is rewritten here, corrected (names sorted, times fixed, stored), and **kept in `LFS/mahGRs/`**, listed in `LFS/mahGRs/to_upload.txt`; a zip needing nothing is deleted. The department's `<dept>_index.tsv` and, if changed, `<dept>_files.txt` written in `LFS/mahGRs/` from the corrected zips. About 138 GB downloaded in all, the largest department 11.4 GB, 374 GB free (December 3). A department finished is recorded, so a stopped run goes on with the next. **Nothing is uploaded to HuggingFace and nothing committed to git** until a person has reviewed 1b | the Mac, or here with HuggingFace allowed | every GR on HuggingFace has hfinfo `sha1`, a pdfinfo in the new shape and a line in its department's index; the corrected zips listed; reviewed |
 | 2 | **The crawl from October 1, 2026:** `crawl.py` and `parse.py` (§5.1), a trial of 2 or 3 pages, then the crawl to October 1; `register`, `download`, `pdfinfo` of the new GRs | the Mac | each department's count by month from October 2026: listed = downloaded |
 | 3 | **All five kinds in order:** the window's GRs on the Wayback Machine and archive.org (`wayback.py`, `archive.py`) | the Mac | waybackinfos and archiveinfos `success` (or past their limits, listed) for June 1, 2025 on |
@@ -757,7 +769,7 @@ backfill job (§8.4), taken up after stage 3.
 | D4 | The 36/56 mix-up in the department list (English: 36 Marketing, 56 Textiles; Marathi the other way), and names on two codes | Decided December 2: the dropdown by code only (§5.1); the depts files' names for 36 and 56 corrected from the first GRs seen under each code |
 | D6 | One hash | Decided December 3: SHA-1 in base32, as the Wayback Machine gives it (§6) |
 | D7 | PDFs when HuggingFace fails a night | Decided December 3: kept as a GitHub Actions artifact, not committed; pushed by the next run (§8.3) |
-| D8 | Tries | Decided December 3: one a day, every one counted; download 10, Wayback 5, archive.org 3, in `config/settings.yml` (§7) |
+| D8 | Tries | Decided December 3: one a day, every one counted; download 10, Wayback 5, archive.org 3, in `import/config/settings.yml` (§7) |
 | D9 | Empty and corrupt downloads | Decided December 3: tried again; kept for archive.org, never on HuggingFace; archive.org's file replaced when a good one comes; the Wayback Machine left to its own snapshots (§5.3, §5.6) |
 | D10 | The byte index | Decided December 3: one file a department, `<dept>_index.tsv`, beside the files list (§5.4) |
 | D5 | The 18,639 old GRs with no PDF on the dataset | After stage 3: `register` takes them from the old infos into `pdfs.txt`; downloaded from the GR site; a GR it no longer serves listed for a person |

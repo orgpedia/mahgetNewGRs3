@@ -1,8 +1,3 @@
-{"error": "", "record_key": "200102010000000121", "status": "not_attempted", "updated_at_utc": "2026-12-07T17:21:10Z"}
-{"error": "", "record_key": "200103230000000421", "status": "not_attempted", "updated_at_utc": "2026-12-07T17:21:10Z"}
-{"error": "", "record_key": "200107270000000221", "status": "not_attempted", "updated_at_utc": "2026-12-07T17:21:10Z"}
-{"error": "", "record_key": "200108130000000321", "status": "not_attempted", "updated_at_utc": "2026-12-07T17:21:10Z"}
-{"error": "", "record_key": "200111120000000121", "status": "not_attempted", "updated_at_utc": "2026-12-07T17:21:10Z"}
 {"error": "", "fonts": [], "page_count": 3, "pages_with_images": 3, "pages_with_large_images": 3, "record_key": "20040726131939001", "status": "success", "updated_at_utc": "2026-12-08T02:34:58Z", "word_count": 0}
 {"error": "", "fonts": [], "page_count": 3, "pages_with_images": 3, "pages_with_large_images": 3, "record_key": "20040726134820001", "status": "success", "updated_at_utc": "2026-12-08T02:34:58Z", "word_count": 0}
 {"error": "", "fonts": [], "page_count": 2, "pages_with_images": 2, "pages_with_large_images": 2, "record_key": "20040726140014001", "status": "success", "updated_at_utc": "2026-12-08T02:34:58Z", "word_count": 0}

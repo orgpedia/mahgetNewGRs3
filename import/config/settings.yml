@@ -1,0 +1,106 @@
+# Settings a person changes. Read by every program; the shape of doc/specs/import.md 1.2 §I7d; SPEC.md §7.5.
+# Each value says what it counts, what happens at its limit, and how to change it for one run only.
+
+# --- The repository's shape (set once; changing it moves every path, here and on the dataset) ------------------
+# The GRs are filed under their department (import.md §I2a): import/pdfs/<dept>/<YYYY-MM>/, import/infos/<dept>/.
+domains: depts.yml       # with depts-new.yml, the 20 departments of June 24, 2026
+# Very many PDFs (184,000): the dataset keeps them in month zips with a files list and a byte index (§I7c).
+layout: zips
+dataset: Orgpedia/mahGRs
+
+# --- The publisher ---------------------------------------------------------------------------------------------
+publisher:
+  site: https://gr.maharashtra.gov.in
+
+# --- Tries -----------------------------------------------------------------------------------------------------
+# A try is one attempt on one day. A GR is tried at most once a day by each program, so 10 tries take at least 10
+# days, and a day the site or service is down costs each GR one try. Every try counts, whatever went wrong.
+# At the limit, no job tries the GR again for that service, and `make check` lists it under "past the limit".
+# To try such GRs again for one run, without changing this file:
+#     make download MAX_ATTEMPTS=13        (every GR with fewer than 13 tries is tried)
+# Change a value here only to change it for good.
+
+# Downloads from the GR site (SPEC.md §5.3). One try = the URL as listed, then the plain <code>.pdf on a 404, and,
+# if that fails, one second go after `second_go_pause_seconds`. An empty or corrupt file is a failed try.
+download_attempts: 10
+
+# Save Page Now requests to the Wayback Machine (SPEC.md §5.5). A GR already captured is not sent again.
+wayback_attempts: 5
+
+# Uploads to archive.org (SPEC.md §5.6): creating the item, or adding the Wayback URL, or replacing a bad file.
+archive_attempts: 3
+
+# --- Being gentle with the sites -------------------------------------------------------------------------------
+# The pause before every request to the GR site (a download, a click on Next), in seconds: random between the two
+# numbers, or exactly that when they are equal. Do not lower the minimum below 1. [1, 1] since December 5, 2026.
+pause_seconds: [1, 1]
+
+# The pause before a download's second go, within the same try.
+second_go_pause_seconds: 30
+
+# A program that meets this many failures in a row takes the service as down: it stops, records it in its log,
+# and lets the job's next steps run. The next run starts afresh. Failures counted: anything but a 404.
+circuit_breaker: 10
+
+# Seconds a request may take before it is abandoned (and counted as a failure).
+timeout_seconds: 60
+
+# --- Windows ---------------------------------------------------------------------------------------------------
+# The daily job crawls and downloads the GRs of the last `daily_days` days; the weekly job those of the last
+# `weekly_days`, kept short so the weekly job always finishes within GitHub's 6 hours. GRs older than the weekly
+# window with no PDF are not the weekly job's: the download backfill tries them (SPEC.md §8.4), run by hand.
+# Stage runs by hand give their own window with SINCE=YYYY-MM-DD.
+daily_days: 7
+weekly_days: 21
+
+# --- The crawl -------------------------------------------------------------------------------------------------
+crawl:
+  # The daily job stops after this many pages in a row whose every GR is known (0: never). Runs by hand give their
+  # own with STOP_KNOWN=.
+  stop_known: 2
+
+# --- The Wayback Machine ---------------------------------------------------------------------------------------
+wayback:
+  # Save Page Now reuses a capture of the URL newer than this many days instead of capturing again.
+  reuse_days: 30
+  # Minutes a run keeps asking about one capture job; a job still open then stays `pending` (with its job_id) and
+  # the next run asks again, so a capture is never submitted twice.
+  max_wait_minutes: 10
+  # Capture jobs open at once. Save Page Now limits a user's open sessions: a refusal for that is waited out, not
+  # counted as a try.
+  in_flight: 4
+
+# --- archive.org -----------------------------------------------------------------------------------------------
+archive:
+  # false: no item made or changed (another repository still uploads these GRs); `make push_archive` does nothing.
+  enabled: true
+  # The item is <identifier_prefix><the GR's unique code>, as mahgetNewGRs and mahgetGR made them.
+  identifier_prefix: in.gov.maharashtra.gr.
+  # The collection items go to: the one mahgetNewGRs and mahgetGR uploaded to, so all the GRs are together.
+  collection: maharashtragr
+  # archive.org busy ("Please reduce your request rate", its queue over the global limit): the wait before the same
+  # GR is tried again, in seconds, added to what archive.org asks (Retry-After) if it says. A wait is not a try.
+  backoff_seconds: 3600
+
+# --- Jobs ------------------------------------------------------------------------------------------------------
+# Days a GitHub Actions artifact carrying the PDFs between jobs is kept (import.md §I7b): two weekends to fix a
+# failed night. Artifacts expire; nothing deletes them.
+artifact_retention_days: 14
+
+# --- pdfinfo ---------------------------------------------------------------------------------------------------
+# Font families with an old 8-bit (pre-Unicode) encoding: their text extracts as wrong letters, so a GR set in one
+# needs OCR or a converter. `check` and the reports match each pdfinfo font name against these, case ignored and the
+# subset prefix (`ABCDEE+`) dropped; a name matches when it starts with an entry. pdfium does not give a font's
+# type, so this list is how 8-bit fonts are found (SPEC.md §6.1). Add a family when a GR shows one.
+pdfinfo:
+    legacy_fonts:
+    - "DV-TT"            # C-DAC's DV-TT family (DV-TTSurekh, DV-TTYogesh...): 8-bit TrueType
+    - "Kruti Dev"
+    - "Shivaji"
+    - "Shree-Dev"
+    - "Akruti"
+    - "APS-DV"
+    - "Chanakya"
+    - "Walkman-Chanakya"
+    # To check before listing: "DVOT-" (DVOT-SurekhMR, DVOT-YogeshMR) is Modular InfoTech's OpenType family. The old
+    # pdfinfos called it TrueType, but in GR 202409021116000503 its text extracts as proper Devanagari.

@@ -1,10 +1,10 @@
-# data: the PDFs never in git, the rest made again (SPEC.md §3.2); import/infos/ is in git
+# data: the PDFs never in git, the rest made again (SPEC.md §3.2; import.md 1.2 §I5); import/infos/ is in git
 /import/pdfs/
 /import/crawl/
 /import/pdfs.txt
 /import/infos/**/.*
 /LFS/
-/logs/
+/import/logs/
 
 # local settings and secrets
 .env

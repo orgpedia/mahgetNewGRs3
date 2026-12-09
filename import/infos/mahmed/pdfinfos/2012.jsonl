@@ -6,4 +6,3 @@
 {"error": "", "fonts": [{"name": "DVB-TTSurekh", "script_word_counts": {"Latin": 1230, "Micro": 3, "Other": 1324}, "word_count": 2557}, {"name": "TimesNewRoman", "script_word_counts": {"Latin": 52}, "word_count": 52}], "page_count": 13, "pages_with_images": 0, "pages_with_large_images": 0, "record_key": "20120424124811411001", "status": "success", "updated_at_utc": "2026-12-08T02:33:26Z", "word_count": 2609}
 {"error": "", "fonts": [], "page_count": 2, "pages_with_images": 2, "pages_with_large_images": 2, "record_key": "20120511150614514001", "status": "success", "updated_at_utc": "2026-12-08T02:33:26Z", "word_count": 0}
 {"error": "", "fonts": [], "page_count": 3, "pages_with_images": 3, "pages_with_large_images": 3, "record_key": "201207241450032001", "status": "success", "updated_at_utc": "2026-12-08T02:33:21Z", "word_count": 0}
-{"error": "", "record_key": "201212291226469513", "status": "not_attempted", "updated_at_utc": "2026-12-07T17:21:10Z"}
