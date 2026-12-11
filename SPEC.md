@@ -681,7 +681,8 @@ Saturday and Sunday both run `weekly`, so a weekend dropped by GitHub is covered
 * **Each job its own concurrency group** (`mahgrs-fetch`, `mahgrs-archive`, never cancelled): a slow archive.org night
   never holds up the next `fetch`. `archive` starts when `fetch` ends, even after a failed step.
 * **Wayback is not scheduled:** Save Page Now refuses GitHub's addresses (punepmc). `make push_wayback` by hand.
-* **Secrets:** `HF_TOKEN` (write to `Orgpedia/mahGRs`; both jobs), `IA_ACCESS_KEY` and `IA_SECRET_KEY` (`archive`).
+* **Secrets:** orgpedia's organization secrets, this repository given access to each: `HF_WRITE_TOKEN` (write to
+  `Orgpedia/mahGRs`, read by the programs as `HF_TOKEN`; both jobs), `IA_ACCESS_KEY` and `IA_SECRET_KEY` (`archive`).
   Each job checks its own first and stops with the secret's name if one is missing.
 * **Only these jobs write once they are on:** no `push_hf`, `push_archive` or commit of infos from the Mac.
 * **A failed `push_hf`** needs nothing: the downloaded GRs are neither on HuggingFace nor here on the next runner, so

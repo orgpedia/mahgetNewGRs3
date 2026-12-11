@@ -5,8 +5,8 @@
 # Mon–Sat 21:07 IST: make daily, then make daily_archive (only the day's PDFs).
 # Sat and Sun 09:07 IST: make weekly (21 days, MAX_ATTEMPTS=13, then hf_squash), then make weekly_archive (the
 # backlog). Twice, so the weekend is covered if GitHub drops one; the second finds little to do.
-# Wayback is not here: make push_wayback by hand. Secrets: HF_TOKEN (write to Orgpedia/mahGRs), IA_ACCESS_KEY,
-# IA_SECRET_KEY (gh secret set NAME).
+# Wayback is not here: make push_wayback by hand. Secrets, orgpedia's organization secrets with this repository given
+# access: HF_WRITE_TOKEN (write to Orgpedia/mahGRs; the programs read it as HF_TOKEN), IA_ACCESS_KEY, IA_SECRET_KEY.
 name: mahgrs
 
 on:
@@ -45,10 +45,10 @@ jobs:
       group: mahgrs-fetch
       cancel-in-progress: false
     env:
-      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_TOKEN: ${{ secrets.HF_WRITE_TOKEN }}
     steps:
       - name: Secrets present
-        run: test -n "$HF_TOKEN" || { echo "::error::secret HF_TOKEN is not set (gh secret set HF_TOKEN)"; exit 1; }
+        run: test -n "$HF_TOKEN" || { echo "::error::secret HF_WRITE_TOKEN is missing: give this repository access to the organization secret"; exit 1; }
 
       - uses: actions/checkout@v4
 
@@ -110,14 +110,14 @@ jobs:
       group: mahgrs-archive
       cancel-in-progress: false
     env:
-      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_TOKEN: ${{ secrets.HF_WRITE_TOKEN }}
       IA_ACCESS_KEY: ${{ secrets.IA_ACCESS_KEY }}
       IA_SECRET_KEY: ${{ secrets.IA_SECRET_KEY }}
     steps:
       - name: Secrets present
         run: |
           for s in IA_ACCESS_KEY IA_SECRET_KEY; do
-            test -n "${!s}" || { echo "::error::secret $s is not set (gh secret set $s)"; exit 1; }
+            test -n "${!s}" || { echo "::error::secret $s is missing: give this repository access to the organization secret"; exit 1; }
           done
 
       # The branch as it is now: with the infos fetch has just pushed
