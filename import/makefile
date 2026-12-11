@@ -82,7 +82,7 @@ import: pull_hf
 
 pull_hf:
 	@if [ -s $(LFS)/to_upload.txt ] && [ -z "$(FORCE)" ]; then echo "pull: $(LFS)/to_upload.txt lists files not pushed yet; pulling would overwrite them (FORCE=1 to pull anyway)"; exit 1; fi
-	uv run hf download $(DATASET) --repo-type dataset --local-dir $(LFS) --include "pdfs/*/*_files.txt" "pdfs/*/*_index.tsv"
+	uv run hf download $(DATASET) --repo-type dataset --local-dir $(LFS) --include "pdfs/*/*_files.txt" --include "pdfs/*/*_index.tsv"
 	$(MAKE) --no-print-directory hfinfo
 
 hfinfo:
@@ -215,13 +215,14 @@ daily_archive:
 # details (30 minutes).
 weekly_archive:
 	@rc=0; budget=$$(( $(or $(BUDGET),$(ARCHIVE_BUDGET)) - 1800 )); start=$$(date +%s); \
-	$(RUN) push_archive --since 1900-01-01 --local-only --budget $$budget || rc=1; \
-	zips="$$($(RUN) push_archive --since 1900-01-01 --list-missing | grep '^pdfs/' | sort -t/ -k3,3r | head -n $(ARCHIVE_ZIPS))"; \
-	for z in $$zips; do $(HF) download $(DATASET) --repo-type dataset --local-dir $(LFS) --include "$$z" >/dev/null || rc=1; done; \
+	$(RUN) push_archive --since 1900-01-01 --local-only --budget $$budget $(if $(DRY_RUN),--dry-run,) || rc=1; \
+	if [ -n "$(DRY_RUN)" ]; then echo "weekly_archive: dry run: no zips fetched; counted from the zips in $(LFS)"; else \
+	  zips="$$($(RUN) push_archive --since 1900-01-01 --list-missing | grep '^pdfs/' | sort -t/ -k3,3r | head -n $(ARCHIVE_ZIPS))"; \
+	  for z in $$zips; do $(HF) download $(DATASET) --repo-type dataset --local-dir $(LFS) --include "$$z" >/dev/null || rc=1; done; fi; \
 	left=$$(( budget - $$(date +%s) + start )); \
-	if [ $$left -gt 300 ]; then $(RUN) push_archive --since 1900-01-01 --budget $$left || rc=1; \
+	if [ $$left -gt 300 ]; then $(RUN) push_archive --since 1900-01-01 --budget $$left $(if $(DRY_RUN),--dry-run,) || rc=1; \
 	else echo "weekly_archive: budget spent before the zips' PDFs"; fi; \
-	$(RUN) push_archive --since 1900-01-01 --add-wayback --budget 1800 || rc=1; exit $$rc
+	$(RUN) push_archive --since 1900-01-01 --add-wayback --budget 1800 $(if $(DRY_RUN),--dry-run,) || rc=1; exit $$rc
 
 hf_squash:
 	$(LOAD_ENV) $(RUN) hf_squash --dataset $(DATASET) $(if $(DRY_RUN),--dry-run,)
