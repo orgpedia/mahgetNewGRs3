@@ -123,6 +123,11 @@ def run(infos_root: Path, pdfs_root: Path, lfs_root: Path, dry_run: bool = False
     progress = Progress("hf_zip", len(work), ("zips written", "PDFs packed"))
     taken: dict[tuple[str, str], bytes] = {}
     order = sorted(work, key=lambda z: (not work[z]["remove"], z))  # zips giving members up first: their bytes kept
+    for dept in sorted({z.split("/")[1] for z in order}):  # before any zip is written: an index made from the
+        folder = lfs_root / "pdfs" / dept                  # changed zips alone would replace the dataset's whole one
+        if read_files_list(lfs_root, dept) and not (folder / f"{dept}_index.tsv").exists():
+            raise SystemExit(f"hf_zip: {folder}/{dept}_index.tsv is missing but {dept}_files.txt lists files: "
+                             "run `make import` first")
     ts = now_utc()
     for done, zip_path in enumerate(order, 1):
         w = work[zip_path]

@@ -1,0 +1,158 @@
+# The GRs every day (import.md 1.3 §I7a). Two jobs in one run:
+#   fetch    crawl, download (+pdfinfo), push_hf, check, status; its infos committed; the day's PDFs kept as an artifact
+#   archive  archive.org from those PDFs; its infos committed. It starts when fetch ends, even after a failed step,
+#            and runs in its own group, so a bad day at archive.org never holds up the next fetch.
+# Mon–Sat 21:07 IST: make daily, then make daily_archive (only the day's PDFs).
+# Sat and Sun 09:07 IST: make weekly (21 days, MAX_ATTEMPTS=13, then hf_squash), then make weekly_archive (the
+# backlog). Twice, so the weekend is covered if GitHub drops one; the second finds little to do.
+# Wayback is not here: make push_wayback by hand. Secrets: HF_TOKEN (write to Orgpedia/mahGRs), IA_ACCESS_KEY,
+# IA_SECRET_KEY (gh secret set NAME).
+name: mahgrs
+
+on:
+  # Off until the runs by hand have worked: take the # off the next three lines. Times are UTC.
+  # schedule:
+  #   - cron: "37 15 * * 1-6"  # Mon–Sat 21:07 IST: daily
+  #   - cron: "37 3 * * 6,0"   # Sat and Sun 09:07 IST: weekly
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "daily or weekly"
+        type: choice
+        options: [daily, weekly]
+        default: daily
+      archive:
+        description: "run the archive job after fetch"
+        type: boolean
+        default: true
+      dry_run:
+        description: "DRY_RUN=1: crawl, count, upload nothing, commit nothing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+env:
+  MODE: ${{ github.event_name == 'schedule' && (github.event.schedule == '37 3 * * 6,0' && 'weekly' || 'daily') || inputs.mode }}
+  DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    concurrency:
+      group: mahgrs-fetch
+      cancel-in-progress: false
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+    steps:
+      - name: Secrets present
+        run: test -n "$HF_TOKEN" || { echo "::error::secret HF_TOKEN is not set (gh secret set HF_TOKEN)"; exit 1; }
+
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install (Python from .python-version, Chromium)
+        run: make install && make install_browser DEPS=1
+
+      - name: The dataset's files lists and indexes (make import)
+        run: make import
+
+      - name: make ${{ env.MODE }}
+        timeout-minutes: 320
+        run: make $MODE
+
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo "## mahgrs: $MODE${DRY_RUN:+ (dry run)}"
+            report=$(ls -t import/logs/check-*.md 2>/dev/null | head -1)
+            [ -n "$report" ] && cat "$report"
+            echo; echo '### Counts'; uv run mahgetgrs_import status
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit the infos (urlinfos, downloadinfos, pdfinfos, hfinfos)
+        if: ${{ !cancelled() && env.DRY_RUN == '' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          make ci_commit KINDS="urlinfos downloadinfos pdfinfos hfinfos" MSG="infos: $MODE $(date -u +%F)"
+
+      - name: The day's PDFs, for the archive job
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdfs-${{ github.run_id }}
+          path: import/pdfs/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: fetch-logs-${{ github.run_id }}
+          path: |
+            import/logs/
+            import/crawl/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  archive:
+    needs: fetch
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.archive) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    concurrency:
+      group: mahgrs-archive
+      cancel-in-progress: false
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      IA_ACCESS_KEY: ${{ secrets.IA_ACCESS_KEY }}
+      IA_SECRET_KEY: ${{ secrets.IA_SECRET_KEY }}
+    steps:
+      - name: Secrets present
+        run: |
+          for s in IA_ACCESS_KEY IA_SECRET_KEY; do
+            test -n "${!s}" || { echo "::error::secret $s is not set (gh secret set $s)"; exit 1; }
+          done
+
+      # The branch as it is now: with the infos fetch has just pushed
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install
+        run: make install
+
+      - name: The day's PDFs, from fetch
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: pdfs-${{ github.run_id }}
+          path: import/pdfs/
+
+      - name: make ${{ env.MODE }}_archive
+        timeout-minutes: 335
+        run: make ${MODE}_archive
+
+      - name: Commit the infos (archiveinfos)
+        if: ${{ !cancelled() && env.DRY_RUN == '' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          make ci_commit KINDS="archiveinfos" MSG="archiveinfos: $MODE $(date -u +%F)"
+
+      - name: Logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: archive-logs-${{ github.run_id }}
+          path: import/logs/
+          retention-days: 14
+          if-no-files-found: ignore

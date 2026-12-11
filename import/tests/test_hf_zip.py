@@ -115,3 +115,22 @@ def test_check_lfs_after_hf_zip(tmp_path):
     kinds = " | ".join(problems)
     assert "files list and index differ" in kinds and "not its index SHA-1" in kinds
     assert "on HuggingFace or packed, not in its files list" in kinds
+
+
+def test_no_index_no_packing(tmp_path):
+    """A fresh job that fetched the files lists but not the indexes: hf_zip stops before writing anything, so the
+    dataset's index is never replaced by one of the changed zip alone."""
+    import pytest
+
+    infos, pdfs, lfs = tmp_path / "infos", tmp_path / "pdfs", tmp_path / "LFS"
+    (lfs / "pdfs/mahfin").mkdir(parents=True)
+    write_stored(lfs / "pdfs/mahfin/2026-07.zip", {"202607010000000005.pdf": b"%PDF-1.4 old"})
+    (lfs / "pdfs/mahfin/mahfin_files.txt").write_text("2026-06/202606010000000005.pdf\n2026-07/202607010000000005.pdf\n")
+    store = InfoStore(infos)
+    _gr(store, "202607020000000005", "mahfin", "2026-07-02", b"%PDF-1.4 new")
+    store.save()
+    (pdfs / "mahfin/2026-07").mkdir(parents=True)
+    (pdfs / "mahfin/2026-07/202607020000000005.pdf").write_bytes(b"%PDF-1.4 new")
+    with pytest.raises(SystemExit, match="make import"):
+        hf_zip.run(infos, pdfs, lfs)
+    assert not (lfs / "pdfs/mahfin/mahfin_index.tsv").exists() and not (lfs / "to_upload.txt").exists()

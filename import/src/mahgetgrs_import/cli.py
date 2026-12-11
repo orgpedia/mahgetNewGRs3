@@ -144,6 +144,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dry-run", action="store_true")
 
     sub.add_parser("status", help="the counts by department, into README.md")
+
+    p = sub.add_parser("hf_squash", help="the dataset's history squashed into one commit (cannot be undone)")
+    p.add_argument("--dataset", default="Orgpedia/mahGRs")
+    p.add_argument("--dry-run", action="store_true")
     sub.add_parser("to_import_1_2", help="(once) the infos and files of SPEC 0.25 brought to import.md 1.2")
 
     p = sub.add_parser("check", help="the infos checked; a report of where the PDFs are")
@@ -241,6 +245,9 @@ def main(argv: list[str] | None = None) -> int:
     elif args.program == "status":
         from mahgetgrs_import import status
         print(status.run(infos))
+    elif args.program == "hf_squash":
+        from mahgetgrs_import import hf_squash
+        _print_counts("hf_squash", hf_squash.run(args.dataset, args.dry_run))
     elif args.program == "to_import_1_2":
         from mahgetgrs_import.onetime import to_import_1_2
         _print_counts("to_import_1_2", to_import_1_2.run(infos, pdfs))

@@ -1,6 +1,10 @@
 # mahgetNewGRs3: the Maharashtra GR crawler
 
-**Version:** 0.26 (December 8, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
+**Version:** 0.27 (December 11, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
+0.27: the jobs (§8) as built: one workflow `mahgrs.yml`, `fetch` then `archive`, Monday to Saturday 21:07 IST and
+Saturday and Sunday 09:07 IST; Wayback by hand; `daily_archive`, `weekly_archive`, `hf_squash` (the dataset's history
+squashed on weekends), `ci_commit`; `make import` fetches the indexes too, and `hf_zip` stops if an index is missing
+(a fresh runner would have replaced a department's whole index with one zip's). Builds on `import.md` 1.3.
 0.26: brought to `import.md` 1.2 (orgpedia/doc, `specs/import.md`), which it now builds on: everything under
 `import/` (`import/config/`, `import/src/mahgetgrs_import/`, `import/tests/`, `import/logs/`, `import/makefile`, included
 by the top makefile); the package and its command `mahgetgrs_import`, Python 3.12; the targets the story's (`import`,
@@ -82,8 +86,8 @@ Part N (§N22–§N34) and `doc/specs/mahgrs.md` §W6, §W9, except where this s
 | # | Scenario | When | What |
 |---|---|---|---|
 | 1 | **Setup** | once, now (stages 0 to 4, §10) | every GR from June 1, 2025 listed, downloaded, and on HuggingFace, archive.org and the Wayback Machine; the infos right; then the jobs switched on |
-| 2 | **Daily** | Monday to Saturday (§8.1) | the last 7 days: the new GRs crawled, downloaded and on HuggingFace within the hour; the Wayback Machine and archive.org for the day's downloads only, a best attempt |
-| 3 | **Weekly** | Sunday (§8.2) | the last 3 weeks, and whatever the week missed: every retry left, and up to 5.5 hours each for the Wayback Machine and archive.org |
+| 2 | **Daily** | Monday to Saturday, 21:07 IST (§8.1) | the last 7 days: the new GRs crawled, downloaded and on HuggingFace within the hour; archive.org for the day's downloads only, a job of its own after |
+| 3 | **Weekly** | Saturday and Sunday, 09:07 IST (§8.1) | the last 3 weeks, and whatever the week missed: every retry left; the dataset's history squashed; up to 5 hours of the archive.org backlog |
 
 ### 1.2 The constraints
 
@@ -187,8 +191,7 @@ mahgetNewGRs3/
     fixtures/                    saved listing pages (page 1, a middle page, the last), a PDF, infos
     test_parse.py, test_crawl_stop.py, test_depts.py, test_infos.py, test_zips.py, test_retry.py
   .github/workflows/
-    daily.yml                    Monday to Saturday (§8.1)
-    weekly.yml                   Sunday (§8.2)
+    mahgrs.yml                   fetch, then archive: Monday to Saturday, and the weekend (§8)
 
   import/                        laid out as the dataset is, a folder where the dataset has a zip
     crawl/<run_id>/              a crawl: page-0001.html…, rows.jsonl, run.json             not in git
@@ -656,30 +659,36 @@ jobs' budgets and the artifacts' retention (14 days) are in the same file, each 
 
 The jobs start at stage 4 (§10), once HuggingFace, archive.org and the Wayback Machine agree with the infos.
 
-### 8.1 Daily: Monday to Saturday, 21:47 IST (`cron: "17 16 * * 1-6"`, UTC), three jobs
+### 8.1 When and what
 
-| Job | Does | Budget | Commits |
-|---|---|---|---|
-| `fetch` | `pull` (files lists); the PDFs of earlier runs' artifacts not yet on HuggingFace brought back; `crawl` (the last 7 days, `STOP_KNOWN=2`), `register`, `download` (every GR of the last 7 days still missing, one try each), `pdfinfo` (every PDF just downloaded: the check before the push), `push` (only what `pdfinfo` read); the run's PDFs (good and invalid, and any not pushed) uploaded as an artifact | 2 h | urlinfos, downloadinfos, pdfinfos, hfinfos |
-| `wayback` | after `fetch`: the latest commit pulled; `wayback` for the GRs downloaded today | 1 h | waybackinfos |
-| `archive` | after `wayback`, even if it failed: the latest commit pulled; the artifact downloaded; `archive` for the GRs downloaded today, with the Wayback URL where `wayback` got one; the artifact deleted once all its PDFs are on HuggingFace and archive.org | 1.5 h | archiveinfos |
+**Built December 11 (0.27), not yet run:** one workflow, `.github/workflows/mahgrs.yml`, with two jobs a run,
+`fetch` then `archive`; its schedule lines stay commented out until the first runs by hand have worked. The machines
+are lightly loaded on weekdays; the deeper crawls and the backlog are the weekend's.
 
-`fetch` is the day's purpose: the PDFs on HuggingFace within the first hour. `wayback` and `archive` are a best
-attempt; whatever they miss is Sunday's.
+| When (IST, cron in UTC) | `fetch` | then `archive` |
+|---|---|---|
+| Monday to Saturday 21:07 (`37 15 * * 1-6`) | `make import` (files lists and indexes), `make daily`: `crawl` (the last 7 days, `STOP_KNOWN=2`) with `register`, `download` with `pdfinfo`, `push_hf`, `check`, `status` | `make daily_archive`: only the PDFs that `fetch` downloaded (from its artifact), up to 5 hours |
+| Saturday and Sunday 09:07 (`37 3 * * 6,0`) | `make import`, `make weekly`: the same over the last 21 days with `MAX_ATTEMPTS=13`, then `hf_squash` | `make weekly_archive`: the backlog, the PDFs from the artifact and then from the newest 60 month zips, up to 4.5 hours; then `archive_metadata`, 30 minutes |
+| By hand (`workflow_dispatch`) | `daily` or `weekly`; `dry_run` counts and commits nothing | can be left out |
 
-### 8.2 Weekly: Sunday, from 05:43 IST (`cron: "13 0 * * 0"`, UTC), four jobs in a row
+Saturday and Sunday both run `weekly`, so a weekend dropped by GitHub is covered; the second finds little to do.
 
-| Job | Does | Budget | Commits |
-|---|---|---|---|
-| `fetch` | as the daily one over the last 3 weeks (`weekly_days: 21`), the known-page stop off, so that it finishes in time: every GR of those 3 weeks still missing tried (under `download_attempts`, or `MAX_ATTEMPTS`); every artifact's PDFs not yet on HuggingFace pushed; `pdfinfo` before the push, as daily; hfinfos checked against the files lists | 3 h | urlinfos, downloadinfos, pdfinfos, hfinfos |
-| `wayback` | every GR without a copy, under `wayback_attempts`, newest first; pending jobs polled | 5.5 h | waybackinfos |
-| `archive` | every GR without an item, under `archive_attempts`, newest first (its PDF from an artifact, or from HuggingFace by range request, §5.4); then the items without a Wayback URL that waybackinfo now has; then invalid files replaced by good ones | 5.5 h | archiveinfos |
-| `report` | `check`, `status`; the artifacts whose PDFs are all on HuggingFace and archive.org deleted | 30 min | the README |
+### 8.2 How the jobs keep out of each other's way
 
-Each job pulls the latest commit, runs, and commits only its own kinds, so a job that stops never overwrites another's
-files. The backlog before June 2025 (about 141,000 GRs without a Wayback copy) is worked down a week at a time,
-newest first, by `wayback` and `archive`. **Downloads older than 3 weeks are not the weekly job's:** a GR older than
-that whose PDF is nowhere is the download backfill's (§8.4).
+* **One writer a kind:** `fetch` commits urlinfos, downloadinfos, pdfinfos and hfinfos; `archive` commits
+  archiveinfos only (`make ci_commit KINDS=...`: those infos, then `git pull --rebase --autostash` and the push, tried 3
+  times). They never touch the same file, so the rebase cannot conflict.
+* **Each job its own concurrency group** (`mahgrs-fetch`, `mahgrs-archive`, never cancelled): a slow archive.org night
+  never holds up the next `fetch`. `archive` starts when `fetch` ends, even after a failed step.
+* **Wayback is not scheduled:** Save Page Now refuses GitHub's addresses (punepmc). `make push_wayback` by hand.
+* **Secrets:** `HF_TOKEN` (write to `Orgpedia/mahGRs`; both jobs), `IA_ACCESS_KEY` and `IA_SECRET_KEY` (`archive`).
+  Each job checks its own first and stops with the secret's name if one is missing.
+* **Only these jobs write once they are on:** no `push_hf`, `push_archive` or commit of infos from the Mac.
+* **A failed `push_hf`** needs nothing: the downloaded GRs are neither on HuggingFace nor here on the next runner, so
+  the next `fetch` downloads them again (within its 7 days; the weekend's 21).
+* **`hf_squash`** (weekends, after `push_hf`): each daily push rewrites the current month's zips, and HuggingFace keeps
+  every version; squashing the dataset's history to one commit frees them. It cannot be undone; the hfinfos name a
+  path and member, never a revision, so readers must read `main`, never a pinned revision.
 
 ### 8.4 The download backfill: GRs older than the weekly window
 
@@ -696,20 +705,17 @@ are this job's, not the weekly job's.
 | **Budget** | 5.5 h a run; a run stops cleanly and the next goes on (one pass over 14,636 GRs at a 1 to 4 second pause is about 15 hours) |
 | **Done when** | every such GR is downloaded, or past its limit of tries and listed by `make check` for a person (many old URLs may answer 404) |
 
-The Wayback Machine and archive.org copies of old GRs stay with the weekly job, worked down newest first within its
-budgets (§8.2).
+The archive.org copies of old GRs are the weekend `archive` job's, worked down newest first within its budget
+(§8.1); the Wayback copies are by hand.
 
 
 ### 8.3 Artifacts: the PDFs between jobs
 
-* **What:** a GitHub Actions artifact a run, `pdfs-<run_id>`, holding the PDFs that run downloaded (good ones and
-  `.invalid.pdf`) and any it could not push to HuggingFace, at their `import/pdfs/` paths.
-* **Why:** a later job of the same run (archive.org's) reads them without fetching them again, from the site or from
-  HuggingFace; and a night HuggingFace fails, the next run's `fetch` downloads the artifact and pushes it. No PDF is
-  ever committed.
-* **Deleted as soon as it is no longer needed:** when every PDF in it is on HuggingFace (the good ones) and on
-  archive.org (all), by the job that makes it so (`archive`, or Sunday's `report`). Retention is set to 14 days as a
-  safety net, not 90, so a missed deletion does not pile up.
+* **What:** `pdfs-<run_id>`, the PDFs that run's `fetch` downloaded, at their `import/pdfs/` paths; and the run's logs
+  (`fetch-logs-`, `archive-logs-`). No PDF is ever committed.
+* **Why:** `archive` uploads that day's PDFs without fetching them again from the site or from HuggingFace.
+* **Kept 14 days** (`artifact_retention_days`), two weekends to look into a failed night; nothing deletes them (free
+  for a public repository).
 * **Facts stay in git:** an artifact holds files only; what was done with them is in the infos.
 
 ## 9. The old records (once)

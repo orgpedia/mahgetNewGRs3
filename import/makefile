@@ -1,7 +1,9 @@
-# The import part's make targets (doc/specs/import.md 1.2 §I6), included by the top makefile and run from the
+# The import part's make targets (doc/specs/import.md 1.3 §I6), included by the top makefile and run from the
 # repository's top. The story: install, import, crawl, download, publish (push_hf, push_wayback, push_archive).
-# Beside it: help, test, check, status, daily, weekly, backfill WHAT=, archive_metadata. The rest are this
-# repository's own (SPEC.md §4): the stages, the one-time imports, the Part 1 and 2 crawls, hfscan.
+# Beside it: help, test, check, status, daily, weekly, daily_archive, weekly_archive, hf_squash, ci_commit,
+# backfill WHAT=, archive_metadata. The jobs (.github/workflows/mahgrs.yml) run daily or weekly, then
+# daily_archive or weekly_archive. The rest are this repository's own (SPEC.md §4): the stages, the one-time
+# imports, the Part 1 and 2 crawls, hfscan.
 
 # Where the old records are (SPEC.md §9)
 OLD_NEWGRS ?= ../mahgetNewGRs
@@ -17,9 +19,14 @@ LOAD_ENV := set -a; [ -f .env ] && . ./.env; set +a;
 DAYS_AGO = $(shell python3 -c 'import datetime,sys; print(datetime.date.today() - datetime.timedelta(days=int(sys.argv[1])))' $(1))
 DAILY_DAYS := 7
 WEEKLY_DAYS := 21
+# The archive job (import.md 1.3 §I7a): seconds before no new GR is started, out of GitHub's 6 hours a job; and
+# the weekend backlog's month zips fetched from HuggingFace a run, newest first (about 15 MB each, at most 143).
+ARCHIVE_BUDGET := 18000
+ARCHIVE_ZIPS := 60
 
 .PHONY: help install test import pull_hf hfinfo crawl register download pdfinfo publish push_hf hf_zip check_lfs \
         push_wayback push_archive archive_metadata backfill check status daily weekly \
+        daily_archive weekly_archive hf_squash ci_commit \
         old_infos old_mahgetgr old_mah2024 stage0 stage2 install_browser crawl_both crawl_dates recon marathi_names \
         refile_by_code refile_unknown copy_hdd hfscan scan_titles to_import_1_2
 
@@ -39,7 +46,14 @@ help:
 	@echo '  make backfill WHAT=crawl|download|wayback|archive   the backlog, by hand, never with the jobs'
 	@echo '  make check            the infos checked; report in import/logs/ (SINCE=2025-06-01)'
 	@echo '  make status           the counts, into README.md'
-	@echo '  make daily | weekly   crawl, download, publish, check, status over the last $(DAILY_DAYS) | $(WEEKLY_DAYS) days'
+	@echo '  make daily            crawl (last $(DAILY_DAYS) days, STOP_KNOWN=2), download, push_hf, check, status'
+	@echo '  make weekly           crawl and download over $(WEEKLY_DAYS) days (MAX_ATTEMPTS=13), push_hf, hf_squash,'
+	@echo '                        check, status'
+	@echo '  make daily_archive    archive.org: only the PDFs here (the day'"'"'s, in the job), BUDGET=$(ARCHIVE_BUDGET) s'
+	@echo '  make weekly_archive   archive.org: the backlog, $(ARCHIVE_ZIPS) month zips a run (ARCHIVE_ZIPS=), then'
+	@echo '                        archive_metadata'
+	@echo '  make hf_squash        the dataset'"'"'s history squashed into one commit; cannot be undone (DRY_RUN=1)'
+	@echo '  make ci_commit KINDS="urlinfos ..."   the jobs: those infos committed and pushed (MSG=)'
 	@echo 'Its own (SPEC.md §4): stage0, stage2, old_infos, old_mahgetgr, old_mah2024, crawl_both, crawl_dates, recon,'
 	@echo '  marathi_names, refile_by_code, refile_unknown, hfscan, copy_hdd, scan_titles, install_browser,'
 	@echo '  to_import_1_2 (once)'
@@ -68,14 +82,15 @@ import: pull_hf
 
 pull_hf:
 	@if [ -s $(LFS)/to_upload.txt ] && [ -z "$(FORCE)" ]; then echo "pull: $(LFS)/to_upload.txt lists files not pushed yet; pulling would overwrite them (FORCE=1 to pull anyway)"; exit 1; fi
-	uv run hf download $(DATASET) --repo-type dataset --local-dir $(LFS) --include "pdfs/*/*_files.txt"
+	uv run hf download $(DATASET) --repo-type dataset --local-dir $(LFS) --include "pdfs/*/*_files.txt" "pdfs/*/*_index.tsv"
 	$(MAKE) --no-print-directory hfinfo
 
 hfinfo:
 	$(RUN) hfinfo --lfs $(LFS)
 
+# DEPS=1 also installs the system libraries Chromium needs (the jobs, on a fresh Ubuntu runner)
 install_browser:
-	uv run playwright install chromium
+	uv run playwright install $(if $(DEPS),--with-deps,) chromium
 
 crawl:
 	$(RUN) crawl $(if $(RESUME),--resume $(RESUME),--since $(SINCE)) $(if $(LANGS),--langs $(LANGS),) $(if $(START_PAGE),--start-page $(START_PAGE),) $(if $(BUDGET),--budget $(BUDGET),) $(if $(STOP_KNOWN),--stop-known $(STOP_KNOWN),) $(if $(MAX_PAGES),--max-pages $(MAX_PAGES),) $(if $(HEADED),--headed,) $(if $(JOB),--job $(JOB),)
@@ -145,8 +160,8 @@ push_wayback:
 
 push_archive:
 	$(RUN) push_archive --since $(SINCE) $(if $(UNTIL),--until $(UNTIL),) --local-only $(if $(MAX),--max $(MAX),) $(if $(BUDGET),--budget $(BUDGET),) $(if $(MAX_ATTEMPTS),--max-attempts $(MAX_ATTEMPTS),) $(if $(DRY_RUN),--dry-run,)
-	@$(if $(or $(DRY_RUN),$(LOCAL_ONLY)),true || ,)zips="$$($(RUN) push_archive --since $(SINCE) $(if $(UNTIL),--until $(UNTIL),) --list-missing | grep '^pdfs/')"; \
-	for z in $$zips; do uv run hf download $(DATASET) --repo-type dataset --local-dir $(LFS) --include "$$z"; done
+	@$(if $(or $(DRY_RUN),$(LOCAL_ONLY)),true || ,)zips="$$($(RUN) push_archive --since $(SINCE) $(if $(UNTIL),--until $(UNTIL),) --list-missing | grep '^pdfs/' | sort -t/ -k3,3r $(if $(ZIPS),| head -n $(ZIPS)))"; \
+	for z in $$zips; do uv run hf download $(DATASET) --repo-type dataset --local-dir $(LFS) --include "$$z" >/dev/null || exit 1; done
 	$(if $(LOCAL_ONLY),@true,$(RUN) push_archive --since $(SINCE) $(if $(UNTIL),--until $(UNTIL),) $(if $(MAX),--max $(MAX),) $(if $(BUDGET),--budget $(BUDGET),) $(if $(MAX_ATTEMPTS),--max-attempts $(MAX_ATTEMPTS),) $(if $(DRY_RUN),--dry-run,))
 
 archive_metadata:
@@ -179,15 +194,47 @@ check:
 status:
 	$(RUN) status
 
-# -- the jobs' lists (import.md §I7a); a step that fails does not stop the rest, and the job fails at the end
+# -- the jobs' lists (import.md 1.3 §I7a); a step that fails does not stop the rest, and the list fails at the end.
+# Archive.org is not in them: it is a job of its own after them (daily_archive, weekly_archive), so a bad day there
+# never holds up the PDFs. Wayback is by hand only (make push_wayback, make backfill WHAT=wayback).
 daily:
 	@rc=0; for t in "crawl SINCE=$(call DAYS_AGO,$(DAILY_DAYS)) STOP_KNOWN=2" "download SINCE=$(call DAYS_AGO,$(DAILY_DAYS))" \
-	    "publish SINCE=$(call DAYS_AGO,$(DAILY_DAYS))" check status; do $(MAKE) --no-print-directory $$t || rc=1; done; exit $$rc
+	    push_hf check status; do $(MAKE) --no-print-directory $$t || rc=1; done; exit $$rc
 
 weekly:
 	@rc=0; for t in "crawl SINCE=$(call DAYS_AGO,$(WEEKLY_DAYS))" "download SINCE=$(call DAYS_AGO,$(WEEKLY_DAYS)) MAX_ATTEMPTS=13" \
-	    "publish SINCE=1900-01-01" "archive_metadata SINCE=1900-01-01" check status; do $(MAKE) --no-print-directory $$t || rc=1; \
-	    done; exit $$rc
+	    push_hf hf_squash check status; do $(MAKE) --no-print-directory $$t || rc=1; done; exit $$rc
+
+# Only the PDFs here: in the job, the day's downloads, brought from the fetch job's artifact. The rest wait for
+# the weekend.
+daily_archive:
+	$(MAKE) --no-print-directory push_archive SINCE=1900-01-01 LOCAL_ONLY=1 BUDGET=$(or $(BUDGET),$(ARCHIVE_BUDGET))
+
+# The backlog, in one budget: the PDFs here first, then those in the newest ARCHIVE_ZIPS month zips (fetched from
+# HuggingFace) with the time left; what it leaves goes to the next weekend. Then the Wayback URLs and moved GRs'
+# details (30 minutes).
+weekly_archive:
+	@rc=0; budget=$$(( $(or $(BUDGET),$(ARCHIVE_BUDGET)) - 1800 )); start=$$(date +%s); \
+	$(RUN) push_archive --since 1900-01-01 --local-only --budget $$budget || rc=1; \
+	zips="$$($(RUN) push_archive --since 1900-01-01 --list-missing | grep '^pdfs/' | sort -t/ -k3,3r | head -n $(ARCHIVE_ZIPS))"; \
+	for z in $$zips; do $(HF) download $(DATASET) --repo-type dataset --local-dir $(LFS) --include "$$z" >/dev/null || rc=1; done; \
+	left=$$(( budget - $$(date +%s) + start )); \
+	if [ $$left -gt 300 ]; then $(RUN) push_archive --since 1900-01-01 --budget $$left || rc=1; \
+	else echo "weekly_archive: budget spent before the zips' PDFs"; fi; \
+	$(RUN) push_archive --since 1900-01-01 --add-wayback --budget 1800 || rc=1; exit $$rc
+
+hf_squash:
+	$(LOAD_ENV) $(RUN) hf_squash --dataset $(DATASET) $(if $(DRY_RUN),--dry-run,)
+
+# The jobs' commit: only the infos of KINDS (each job writes its own kinds, so two jobs never touch the same
+# file), then a rebase on what was pushed meanwhile and the push, tried 3 times. Other changes (README.md from
+# status) are left as they are.
+ci_commit:
+	@test -n "$(KINDS)" || { echo 'ci_commit: KINDS="urlinfos downloadinfos ..."'; exit 2; }
+	@dirs="$$(ls -d $(foreach k,$(KINDS),import/infos/*/$(k)) 2>/dev/null)"; [ -z "$$dirs" ] || git add -A -- $$dirs
+	@if git diff --cached --quiet; then echo 'ci_commit: nothing to commit'; else \
+	  git commit -q -m "$(or $(MSG),infos: $(KINDS))" && \
+	  for i in 1 2 3; do git pull -q --rebase --autostash && git push -q && exit 0; echo "ci_commit: push $$i failed"; sleep 20; done; exit 1; fi
 
 backfill:
 ifeq ($(WHAT),crawl)
