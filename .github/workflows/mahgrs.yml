@@ -48,7 +48,8 @@ jobs:
       HF_TOKEN: ${{ secrets.HF_WRITE_TOKEN }}
     steps:
       - name: Secrets present
-        run: test -n "$HF_TOKEN" || { echo "::error::secret HF_WRITE_TOKEN is missing: give this repository access to the organization secret"; exit 1; }
+        run: |
+          test -n "$HF_TOKEN" || { echo "::error::secret HF_WRITE_TOKEN is missing: give this repository access to the organization secret"; exit 1; }
 
       - uses: actions/checkout@v4
 
