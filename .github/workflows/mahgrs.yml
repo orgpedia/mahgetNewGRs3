@@ -10,10 +10,10 @@
 name: mahgrs
 
 on:
-  # Off until the runs by hand have worked: take the # off the next three lines. Times are UTC.
-  # schedule:
-  #   - cron: "37 15 * * 1-6"  # Mon–Sat 21:07 IST: daily
-  #   - cron: "37 3 * * 6,0"   # Sat and Sun 09:07 IST: weekly
+  # On since December 12, 2026. Times are UTC; the weekly string is the same in MODE below.
+  schedule:
+    - cron: "37 15 * * 1-6"  # Mon–Sat 21:07 IST: daily
+    - cron: "37 3 * * 6,0"   # Sat and Sun 09:07 IST: weekly
   workflow_dispatch:
     inputs:
       mode:

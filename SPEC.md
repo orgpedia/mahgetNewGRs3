@@ -661,8 +661,8 @@ The jobs start at stage 4 (§10), once HuggingFace, archive.org and the Wayback 
 
 ### 8.1 When and what
 
-**Built December 11 (0.27), not yet run:** one workflow, `.github/workflows/mahgrs.yml`, with two jobs a run,
-`fetch` then `archive`; its schedule lines stay commented out until the first runs by hand have worked. The machines
+**Built December 11 (0.27); first run by hand December 11; scheduled from December 12:** one workflow,
+`.github/workflows/mahgrs.yml`, with two jobs a run, `fetch` then `archive`. The machines
 are lightly loaded on weekdays; the deeper crawls and the backlog are the weekend's.
 
 | When (IST, cron in UTC) | `fetch` | then `archive` |
