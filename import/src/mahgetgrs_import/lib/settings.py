@@ -19,6 +19,7 @@ class Settings:
     dataset: str = "Orgpedia/mahGRs"
     site: str = "https://gr.maharashtra.gov.in"
     download_attempts: int = 10
+    download_404_attempts: int = 3
     wayback_attempts: int = 5
     archive_attempts: int = 3
     pause_seconds: tuple[float, float] = (1.0, 4.0)
@@ -43,6 +44,10 @@ class Settings:
         if service not in SERVICES:
             raise ValueError(f"no limit of tries for {service!r}")
         return override or getattr(self, f"{service}_attempts")
+
+    def attempts_404(self, override: int = 0) -> int:
+        """The limit of download tries for a GR the site last answered 404: MAX_ATTEMPTS for this run if given."""
+        return override or min(self.download_404_attempts, self.download_attempts)
 
     def is_legacy_font(self, font_name: str) -> bool:
         name = font_name.split("+", 1)[1] if "+" in font_name[:8] else font_name

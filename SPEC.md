@@ -1,6 +1,8 @@
 # mahgetNewGRs3: the Maharashtra GR crawler
 
-**Version:** 0.27 (December 11, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
+**Version:** 0.28 (December 12, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
+0.28: a GR whose last answer was a 404 is not tried again after 3 tries (`download_404_attempts`, §5.3, §7.5): 12,172
+of the 15,130 such GRs stop at once. The weekend's job still tries those of its 21 days (`MAX_ATTEMPTS=13`).
 0.27: the jobs (§8) as built: one workflow `mahgrs.yml`, `fetch` then `archive`, Monday to Saturday 21:07 IST and
 Saturday and Sunday 09:07 IST; Wayback by hand; `daily_archive`, `weekly_archive`, `hf_squash` (the dataset's history
 squashed on weekends), `ci_commit`; `make import` fetches the indexes too, and `hf_zip` stops if an index is missing
@@ -398,7 +400,9 @@ Found by the two-language crawls (the listing back to December 7, 2023, and the 
 
 **What is fetched:** each GR of the window (`--since`, default June 1, 2025; the daily job: the last 7 days) that
 is not on HuggingFace and has no good PDF here, that has had fewer than `download_attempts` tries (§7.5;
-`MAX_ATTEMPTS=13` for one run), and that has not been tried today. Newest first.
+`MAX_ATTEMPTS=13` for one run), and that has not been tried today. Newest first. A GR whose last answer was a 404 stops
+sooner, after `download_404_attempts` tries (3) of any kind: the site has no such file. `MAX_ATTEMPTS` goes over that
+limit too.
 
 **A try,** at most one a GR a day, every try counted whatever its outcome:
 1. A random pause of 1 to 4 seconds; then the URL as listed (79 of the listing's URLs end in dots,
@@ -648,6 +652,7 @@ The settings a person changes, each with a comment long enough to act on in a hu
 # To try such GRs again for one run, without changing this file: make <target> MAX_ATTEMPTS=13
 # (every GR with fewer than 13 tries is tried). Raise a value here only to change it for good.
 download_attempts: 10   # downloads from the GR site (§5.3)
+download_404_attempts: 3  # the same, when its last answer was a 404 (no such file)
 wayback_attempts: 5     # Save Page Now requests to the Wayback Machine (§5.5)
 archive_attempts: 3     # uploads to archive.org (§5.6)
 ```

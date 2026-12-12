@@ -122,3 +122,21 @@ def test_backfill_window():
     from datetime import date
     from mahgetgrs_import import backfill
     assert backfill.window_start(Settings(weekly_days=21), date(2026, 12, 4)) == "2026-11-13"
+
+
+def test_three_404s_are_enough(tmp_path):
+    infos, pdfs = tmp_path / "infos", tmp_path / "pdfs"
+    store = InfoStore(infos)
+    answers = {"201001010000000001": (3, 404, "http 404"), "201001020000000002": (3, None, "http_404"),  # no such file
+               "201001030000000003": (2, 404, "http 404"),                                             # one try more
+               "201001040000000004": (3, None, "timeout"), "201001050000000005": (3, 200, "empty")}     # up to 10
+    for key, (tries, status, error) in answers.items():
+        _gr(store, key, f"2010-01-0{key[-1]}", attempts=tries)
+        row = store.get("downloadinfos", key)
+        row.update(status="failed", http_status=status, error=error)
+        store.put("downloadinfos", row)
+    store.save()
+    tried = lambda over=0: {k[-1] for k in download.select(  # noqa: E731
+        InfoStore(infos).load(), pdfs, "", QUICK.attempts("download", over), limit_404=QUICK.attempts_404(over))}
+    assert tried() == {"3", "4", "5"}
+    assert tried(13) == {"1", "2", "3", "4", "5"}  # MAX_ATTEMPTS for one run brings them back

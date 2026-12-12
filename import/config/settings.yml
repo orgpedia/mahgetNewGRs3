@@ -24,6 +24,11 @@ publisher:
 # if that fails, one second go after `second_go_pause_seconds`. An empty or corrupt file is a failed try.
 download_attempts: 10
 
+# The same, for a GR whose last answer from the site was a 404 (it has no such file): no job tries it again after
+# this many tries, of any kind. MAX_ATTEMPTS goes over this limit too, so the weekend's job (MAX_ATTEMPTS=13) still
+# tries the GRs of its own 21 days, whose PDF may come late.
+download_404_attempts: 3
+
 # Save Page Now requests to the Wayback Machine (SPEC.md §5.5). A GR already captured is not sent again.
 wayback_attempts: 5
 

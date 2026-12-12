@@ -1,7 +1,8 @@
 """``make download``: the missing PDFs from the GR site, a try a GR a day (SPEC.md §5.3).
 
 A GR is fetched when it is not on HuggingFace, has no PDF here, has had fewer tries than ``download_attempts``
-(``config/settings.yml``; ``--max-attempts`` for one run) and was not tried today. Newest first.
+(``config/settings.yml``; ``--max-attempts`` for one run) and was not tried today. Newest first. One whose last answer
+was a 404 stops sooner, at ``download_404_attempts`` tries: the site has no such file.
 
 A try: a random pause (``pause_seconds``); the URL as listed, then the plain ``<code>.pdf`` on a 404; if that
 fails, one second go after ``second_go_pause_seconds``. Every try counts, whatever its outcome, and the GR waits
@@ -95,10 +96,15 @@ def pdf_path(pdfs_root: Path, url: dict, key: str, ext: str = "pdf") -> Path:
     return pdfs_root / url["department_code"] / partition_month(url["record_date"]) / f"{key}.{ext}"
 
 
+def no_such_file(dl: dict) -> bool:
+    """The last try's answer was a 404 (the infos brought from mahgetGR have only its error, "http_404")."""
+    return dl.get("status") == "failed" and (dl.get("http_status") == 404 or dl.get("error") in ("http 404", "http_404"))
+
+
 def select(store: InfoStore, pdfs_root: Path, since: str, limit: int, now: str | None = None,
-           until: str = "") -> list[str]:
-    """GRs dated from `since` (and before `until`, if given) with no PDF on HuggingFace or here, under the limit,
-    not tried today; newest first."""
+           until: str = "", limit_404: int = 0) -> list[str]:
+    """GRs dated from `since` (and before `until`, if given) with no PDF on HuggingFace or here, under the limit
+    (`limit_404`, if given, for one last answered 404), not tried today; newest first."""
     now = now or now_utc()
     chosen = []
     for key, url in store.rows["urlinfos"].items():
@@ -110,7 +116,7 @@ def select(store: InfoStore, pdfs_root: Path, since: str, limit: int, now: str |
         dl = store.get("downloadinfos", key)
         if dl["status"] == "success" and pdf_path(pdfs_root, url, key).exists():
             continue
-        if dl.get("attempts", 0) >= limit:
+        if dl.get("attempts", 0) >= (limit_404 if limit_404 and no_such_file(dl) else limit):
             continue
         if dl.get("next_attempt_after_utc") and dl["next_attempt_after_utc"] > now:
             continue
@@ -123,12 +129,14 @@ def run(infos_root: Path, pdfs_root: Path, settings: Settings, since: str, max_r
         budget_seconds: float = 0, max_attempts: int = 0, dry_run: bool = False, until: str = "") -> Counter:
     store = InfoStore(infos_root).load(kinds=("urlinfos", "downloadinfos", "hfinfos"))
     limit = settings.attempts("download", max_attempts)
-    keys = select(store, pdfs_root, since, limit, until=until)
+    limit_404 = settings.attempts_404(max_attempts)
+    keys = select(store, pdfs_root, since, limit, until=until, limit_404=limit_404)
     if max_records:
         keys = keys[:max_records]
     counts: Counter = Counter(selected=len(keys))
     window = f"from {since or 'the start'}" + (f" to before {until}" if until else "")
-    print(f"download: {len(keys)} GRs {window}, newest first, fewer than {limit} tries", flush=True)
+    print(f"download: {len(keys)} GRs {window}, newest first, fewer than {limit} tries "
+          f"({limit_404} if the site answered 404)", flush=True)
     if dry_run:
         return counts
 
