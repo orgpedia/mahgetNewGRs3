@@ -27,7 +27,7 @@ ARCHIVE_ZIPS := 60
 .PHONY: help install test import pull_hf hfinfo crawl register download pdfinfo publish push_hf hf_zip check_lfs \
         push_wayback push_archive archive_metadata backfill check status daily weekly \
         daily_archive weekly_archive hf_squash ci_commit \
-        old_infos old_mahgetgr old_mah2024 stage0 stage2 install_browser crawl_both crawl_dates recon marathi_names \
+        old_infos old_mahgetgr old_mah2024 stage0 stage2 install_browser crawl_both crawl_dates recon snapshot snapshot_compare marathi_names \
         refile_by_code refile_unknown copy_hdd hfscan scan_titles to_import_1_2
 
 help:
@@ -112,6 +112,15 @@ crawl_dates:
 # Part 2 recon: a visible browser; do one search by hand in each language, page, jump; every page is saved.
 recon:
 	$(RUN) recon
+
+# Every six months, after a full crawl (crawl_both, then crawl_dates): what the site listed, one write-once file
+# (RUNS="import/crawl/<listing run> import/crawl/<dates run>"), then compared with the infos (SNAPSHOT=…, the newest
+# by default): a report in import/logs/, nothing changed.
+snapshot:
+	$(RUN) snapshot $(RUNS)
+
+snapshot_compare:
+	$(RUN) snapshot_compare $(or $(SNAPSHOT),$$(ls import/snapshots/*.jsonl.gz | tail -1))
 
 STAGE2_SINCE ?= 2026-10-01
 stage2:

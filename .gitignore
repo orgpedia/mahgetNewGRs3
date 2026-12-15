@@ -5,6 +5,8 @@
 /import/infos/**/.*
 /LFS/
 /import/logs/
+/import/from_archive/
+/import/snapshots/
 
 # local settings and secrets
 .env

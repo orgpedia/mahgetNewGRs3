@@ -91,6 +91,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--headed", action="store_true", help="show the browser")
     p.add_argument("--crawl-root", default="import/crawl", type=Path)
 
+    p = sub.add_parser("snapshot", help="what the site listed at a full crawl: one write-once gzipped file")
+    p.add_argument("runs", nargs="+", type=Path, help="the full crawl's run folders (import/crawl/<run>)")
+    p.add_argument("--date", default="", help="the snapshot's date (default: the latest run's)")
+    p.add_argument("--out", default="import/snapshots", type=Path)
+
+    p = sub.add_parser("snapshot_compare", help="a snapshot against the infos: a report, nothing changed")
+    p.add_argument("snapshot", type=Path, help="import/snapshots/<YYYY-MM-DD>.jsonl.gz")
+
     p = sub.add_parser("recon", help="a visible browser on the GR site; every page you load is saved (Part 2 recon)")
     p.add_argument("--crawl-root", default="import/crawl", type=Path)
 
@@ -205,6 +213,12 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("crawl: --since is needed (or --resume)")
         crawl.crawl(args.crawl_root, infos, load_settings(args.config), args.since, args.stop_known, args.max_pages,
                     args.budget, args.job, args.headed, tuple(args.langs.split(",")), args.resume, args.start_page, args.from_date, args.to_date)
+    elif args.program == "snapshot":
+        from mahgetgrs_import import snapshot
+        _print_counts("snapshot", snapshot.run(args.runs, infos, depts, args.out, args.date))
+    elif args.program == "snapshot_compare":
+        from mahgetgrs_import import snapshot
+        _print_counts("snapshot_compare", snapshot.compare(args.snapshot, infos, Path("import/logs")))
     elif args.program == "recon":
         from mahgetgrs_import import recon
         recon.run(args.crawl_root)

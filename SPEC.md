@@ -1,6 +1,14 @@
 # mahgetNewGRs3: the Maharashtra GR crawler
 
-**Version:** 0.28 (December 12, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
+**Version:** 0.30 (December 15, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
+0.30: `make snapshot` and `make snapshot_compare` (§5.8): every six months, what the site lists in one write-once
+gzipped file from a full crawl's runs, and that file against the infos, a report only.
+0.29: once, by a person's decision, an exception to import.md §I7 rule 8 (sources only from the publisher): the 5,869
+GRs on archive.org and nowhere else (all but 8 of 2022-2023; the GR site answers 404) copied from archive.org
+(`onetime/from_archive.py`, run by hand, no make target): `fetch` (a day or more) into `import/from_archive/` only,
+each checked against archive.org's SHA-1 and as `download` checks a file, nothing written in the infos, so it runs
+beside the nightly job; then `record`, once, moves them into `import/pdfs/` and writes downloadinfos (`source:
+archive.org`, a note) in one save; then `make push_hf` as for any download.
 0.28: a GR whose last answer was a 404 is not tried again after 3 tries (`download_404_attempts`, §5.3, §7.5): 12,172
 of the 15,130 such GRs stop at once. The weekend's job still tries those of its 21 days (`MAX_ATTEMPTS=13`).
 0.27: the jobs (§8) as built: one workflow `mahgrs.yml`, `fetch` then `archive`, Monday to Saturday 21:07 IST and
@@ -521,6 +529,23 @@ range request using the byte index (§5.4). Never the GR site again, never a who
   the weekly job's, newest first.
 * **A GR in a files list and also downloaded here** (listed again, or downloaded before a pull): the local copy is
   removed by `hf_zip`, the zip's member kept.
+
+### 5.8 `snapshot` and `snapshot_compare`: the site, every six months
+
+Every six months a full crawl (`crawl_both`, then `crawl_dates`: the listing and the GR-date windows back to 1908,
+both languages) is made, not to download, but to check that the infos still say what the site says.
+
+* **`make snapshot RUNS="import/crawl/<listing run> import/crawl/<dates run>"`** reads the runs' `rows.jsonl` and writes
+  `import/snapshots/<YYYY-MM-DD>.jsonl.gz`, a line a GR the site listed, sorted by `record_key`, in urlinfos' words
+  (`title_en`/`_mr`, `department_listed_en`/`_mr`, `source_url_en`/`_mr`, `gr_date`, `unique_code` as the site writes
+  it, `department_code` by our rules), with `listings`, `runs`, and `seen_utc` (the listing page's fetch, to the
+  second); and `<YYYY-MM-DD>.json` beside it (the runs, the GR dates covered, the counts). Keys are made exactly as
+  `register` makes them, a run at a time, against the infos, which it only reads. **Write once:** a second snapshot of
+  the same date is refused. December 2026's listing run alone: 54,785 GRs, 8.7 MB.
+* **`make snapshot_compare [SNAPSHOT=…]`** (the newest by default) writes `import/logs/snapshot-<date>.md` and `.tsv`:
+  on the site and not in the infos; in the infos and not on the site (only GRs within the dates the snapshot covers,
+  known before its last page); and, for GRs in both, each field that differs. It changes nothing: a person decides,
+  and a fix goes through `register` or a one-time program.
 
 ## 6. The infos: six kinds
 
