@@ -32,6 +32,7 @@ on:
 
 permissions:
   contents: write
+  actions: read     # run_timing.py: this run's creation time, and the last week's scheduled runs
 
 env:
   MODE: ${{ github.event_name == 'schedule' && (github.event.schedule == '37 3 * * 6,0' && 'weekly' || 'daily') || inputs.mode }}
@@ -52,6 +53,14 @@ jobs:
           test -n "$HF_TOKEN" || { echo "::error::secret HF_WRITE_TOKEN is missing: give this repository access to the organization secret"; exit 1; }
 
       - uses: actions/checkout@v4
+
+      - name: When this run started (GitHub runs schedules late, and may drop them)
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCHEDULE: ${{ github.event.schedule }}
+          SCHEDULE_SINCE: "2026-12-12T15:24:00Z"   # the schedule switched on (3b8c9f7d): no slots counted before
+        run: python3 .github/run_timing.py
 
       - uses: astral-sh/setup-uv@v6
 
