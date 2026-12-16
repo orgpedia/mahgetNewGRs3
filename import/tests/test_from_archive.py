@@ -1,3 +1,4 @@
+import json
 import base64
 import hashlib
 
@@ -57,15 +58,17 @@ def test_fetch_then_record(tmp_path, monkeypatch):
     session = FakeArchive({
         "in.gov.maharashtra.gr.202305111712523809": {"202305111712523809.pdf": (PDF, good),
                                                      "202305111712523809_djvu.txt": (b"x", None)},
-        "in.gov.maharashtra.gr.202305111712523810": {"other.pdf": (PDF, "0" * 40)},  # not archive.org's SHA-1
+        "in.gov.maharashtra.gr.202305111712523810": {"other.pdf": (PDF, "0" * 40)},  # another name; not its SHA-1
     })
     assert from_archive.fetch(infos, pdfs, stage, dry_run=True)["selected"] == 2
-    counts = from_archive.fetch(infos, pdfs, stage, session=session)
+    counts = from_archive.fetch(infos, pdfs, stage, session=session, workers=3)
     assert counts["copied"] == 1 and counts["not copied"] == 1
     # fetch wrote nothing in the infos or import/pdfs: only the stage
     assert {p: p.read_bytes() for p in infos.rglob("*.jsonl")} == before and not pdfs.exists()
     assert (stage / "mahfin/2023-05/202305111712523809.pdf").read_bytes() == PDF
-    assert from_archive.fetch(infos, pdfs, stage, dry_run=True)["selected"] == 0  # both in results.jsonl
+    lines = [json.loads(x) for x in (stage / "results.jsonl").read_text().splitlines()]
+    assert {x["record_key"]: x.get("checked") for x in lines}["202305111712523809"] == "length"  # one request
+    assert from_archive.fetch(infos, pdfs, stage, dry_run=True)["selected"] == 1  # the one not copied: tried again
     counts = from_archive.record(infos, pdfs, stage)
     assert counts["recorded"] == 1 and counts["not copied (left as it was; see results.jsonl)"] == 1
     assert (pdfs / "mahfin/2023-05/202305111712523809.pdf").read_bytes() == PDF

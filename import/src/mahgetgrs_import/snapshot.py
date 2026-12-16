@@ -14,7 +14,9 @@ its rows. ``seen_utc`` is the time its listing page was fetched (the row's ``fet
 file time). A snapshot is never written again: a second one of the same date is refused.
 
 **snapshot_compare** reads a snapshot and the infos and writes ``import/logs/snapshot-<date>.md`` (the counts, and
-examples) and ``snapshot-<date>.tsv`` (every difference: key, what, field, ours, the site's). It changes nothing.
+examples), ``snapshot-<date>.tsv`` (every difference: key, what, field, ours, the site's) and ``snapshot-<date>.html``
+(every difference, a section a kind, each GR with links to the site's PDF in both languages, the link the infos hold,
+and its archive.org item). It changes nothing.
 What it finds:
 
 * on the site, not in the infos;
@@ -29,6 +31,7 @@ from __future__ import annotations
 
 import csv
 import gzip
+import html
 import json
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -134,6 +137,52 @@ def read(path: Path) -> dict[str, dict]:
         return {g["record_key"]: g for g in map(json.loads, f)}
 
 
+CSS = """body{font:14px/1.45 system-ui,sans-serif;margin:24px;color:#222}h1{font-size:20px}
+table{border-collapse:collapse;margin:8px 0 16px}td,th{border:1px solid #ddd;padding:4px 8px;vertical-align:top;
+text-align:left}th{background:#f4f4f4}td.v{max-width:420px;word-break:break-word}summary{cursor:pointer;font-weight:600;
+margin:10px 0}a{color:#0645ad}.n{text-align:right}.k{font-family:ui-monospace,monospace;white-space:nowrap}"""
+
+
+def _a(href: str | None, text: str) -> str:
+    return f'<a href="{html.escape(href)}" target="_blank">{text}</a>' if href else ""
+
+
+def write_html(path: Path, date: str, first: str, diffs, by_what: Counter, site: dict, ours: dict,
+               archive: dict) -> None:
+    """One page to check by hand: a section a kind of difference, each GR with its links."""
+    esc = html.escape
+    out = [f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>Snapshot {esc(date)}</title>"
+           f"<style>{CSS}</style></head><body>",
+           f"<h1>The infos against the site's snapshot of {esc(date)}</h1>",
+           f"<p>{len(site)} GRs on the site, {len(ours)} in the infos (GR dates from {esc(first or 'the start')}). "
+           "Links: the site's PDF in English and Marathi, the link the infos hold, the archive.org item.</p>",
+           "<table><tr><th>What</th><th>GRs</th></tr>"]
+    kinds = sorted(by_what.items(), key=lambda x: -x[1])
+    out += [f"<tr><td><a href='#k{i}'>{esc(k)}</a></td><td class='n'>{v}</td></tr>" for i, (k, v) in enumerate(kinds)]
+    out.append("</table>")
+    grouped: dict[str, list] = defaultdict(list)
+    for d in diffs:
+        grouped[d[1]].append(d)
+    for i, (what, n) in enumerate(kinds):
+        out.append(f"<details id='k{i}'{' open' if n <= 300 else ''}><summary>{esc(what)} ({n})</summary>")
+        out.append("<table><tr><th>GR</th><th>Date</th><th>Department</th><th>Title</th><th>Ours</th>"
+                   "<th>The site's</th><th>Links</th></tr>")
+        for key, _, _, mine, theirs in grouped[what]:
+            g, u = site.get(key, {}), ours.get(key, {})
+            title = g.get("title_en") or u.get("title_en") or u.get("title") or g.get("title_mr") or ""
+            links = " · ".join(x for x in (
+                _a(g.get("source_url_en"), "site EN"), _a(g.get("source_url_mr"), "site MR"),
+                _a(u.get("source_url_en") or u.get("source_url"), "ours"),
+                _a(f"https://archive.org/details/{archive[key]}" if key in archive else None, "archive.org")) if x)
+            out.append(f"<tr><td class='k'>{esc(key)}</td><td>{esc(g.get('gr_date') or u.get('gr_date') or '')}</td>"
+                       f"<td>{esc(g.get('department_code') or u.get('department_code') or '')}</td>"
+                       f"<td class='v'>{esc(title[:160])}</td><td class='v'>{esc(mine)}</td>"
+                       f"<td class='v'>{esc(theirs)}</td><td>{links}</td></tr>")
+        out.append("</table></details>")
+    out.append("</body></html>")
+    path.write_text("\n".join(out) + "\n", encoding="utf-8")
+
+
 def compare(snapshot_path: Path, infos_root: Path, logs_root: Path) -> Counter:
     site = read(snapshot_path)
     date = snapshot_path.name.split(".")[0]
@@ -141,7 +190,8 @@ def compare(snapshot_path: Path, infos_root: Path, logs_root: Path) -> Counter:
     span = json.loads(meta_path.read_text(encoding="utf-8")).get("gr_dates") if meta_path.exists() else []
     first = span[0] if span else ""
     last_seen = max((g.get("seen_utc") or "" for g in site.values()), default="")
-    ours = {k: u for k, u in InfoStore(infos_root).load(kinds=("urlinfos",)).rows["urlinfos"].items()
+    store = InfoStore(infos_root).load(kinds=("urlinfos", "archiveinfos"))
+    ours = {k: u for k, u in store.rows["urlinfos"].items()
             if k in site or ((u.get("gr_date") or u.get("record_date") or "") >= first      # the GR dates it covers
                              and (u.get("first_seen_utc") or "") <= last_seen)}           # and known by then
     diffs: list[tuple[str, str, str, str, str]] = []
@@ -191,5 +241,9 @@ def compare(snapshot_path: Path, infos_root: Path, logs_root: Path) -> Counter:
     for what, items in shown.items():
         lines += ["", f"## {what}", ""] + [f"- {k}: ours `{o[:90]}` · site `{s[:90]}`" for k, _, _, o, s in items]
     (logs_root / f"snapshot-{date}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    archive = {k: a.get("identifier") for k, a in store.rows["archiveinfos"].items()
+               if a.get("status") == "success" and a.get("identifier")}
+    write_html(logs_root / f"snapshot-{date}.html", date, first, diffs, by_what, site, ours, archive)
     counts["report"] = str(logs_root / f"snapshot-{date}.md")
+    counts["page"] = str(logs_root / f"snapshot-{date}.html")
     return counts

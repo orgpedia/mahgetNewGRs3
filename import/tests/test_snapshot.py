@@ -58,3 +58,5 @@ def test_snapshot_then_compare(tmp_path):
     assert "Old title\tNew title" in tsv
     assert InfoStore(infos).load().get("urlinfos", "202312071111111105")["title"] == "Old title"  # nothing changed
     assert "202401011111111105" in tsv  # within the snapshot's dates: reported as gone
+    page = (tmp_path / "logs/snapshot-2026-12-06.html").read_text()
+    assert "New title" in page and f"{EN}202312071111111105.pdf" in page and "site MR" in page
