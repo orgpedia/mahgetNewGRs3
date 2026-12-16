@@ -58,7 +58,9 @@ def gh(path: str) -> dict:
 def main() -> None:
     repo, run_id = os.environ["GITHUB_REPOSITORY"], int(os.environ["GITHUB_RUN_ID"])
     event, cron = os.environ.get("GITHUB_EVENT_NAME", ""), os.environ.get("SCHEDULE", "")
-    crons = re.findall(r'cron:\s*"([^"]+)"', WORKFLOW.read_text(encoding="utf-8"))
+    live = "\n".join(line for line in WORKFLOW.read_text(encoding="utf-8").splitlines()
+                     if not line.lstrip().startswith("#"))  # a commented-out schedule is no schedule
+    crons = re.findall(r'cron:\s*"([^"]+)"', live)
     created = parse(gh(f"repos/{repo}/actions/runs/{run_id}")["created_at"])
     lines, warn = [], False
     if event == "schedule" and cron:
@@ -72,15 +74,19 @@ def main() -> None:
         lines.append(f"Started by `{event}` at {show(created)}; not a scheduled run.")
     since = os.environ.get("SCHEDULE_SINCE")  # when the schedule was switched on: no slots before it
     week = max(created - timedelta(days=7), parse(since)) if since else created - timedelta(days=7)
-    expected = sorted(s for c in crons for s in slots(c, week, created))
-    runs = gh(f"repos/{repo}/actions/workflows/{WORKFLOW.name}/runs?event=schedule&per_page=30")["workflow_runs"]
-    made = sorted(parse(r["created_at"]) for r in runs if week < parse(r["created_at"]) <= created)
-    missing = len(expected) - len(made)
-    warn = warn or missing != 0
-    lines.append(f"Since {show(week)}: {len(expected)} slots, {len(made)} scheduled runs"
-                 + (f": **{missing} slot(s) without a run** (dropped by GitHub, or still to come)." if missing > 0
-                    else f": **{-missing} more run(s) than slots** (a slot run twice)." if missing < 0 else "."))
-    lines.append("Runs made: " + ", ".join(f"{t.astimezone(IST):%a %d %H:%M}" for t in made) + " IST.")
+    if not crons:
+        lines.append("No schedule in the workflow: runs are started by hand.")
+    else:
+        expected = sorted(s for c in crons for s in slots(c, week, created))
+        runs = gh(f"repos/{repo}/actions/workflows/{WORKFLOW.name}/runs?event=schedule&per_page=30")["workflow_runs"]
+        made = sorted(parse(r["created_at"]) for r in runs if week < parse(r["created_at"]) <= created)
+        missing = len(expected) - len(made)
+        warn = warn or missing != 0
+        lines.append(f"Since {show(week)}: {len(expected)} slots, {len(made)} scheduled runs"
+                     + (f": **{missing} slot(s) without a run** (dropped by GitHub, or still to come)." if missing > 0
+                        else f": **{-missing} more run(s) than slots** (a slot run twice)." if missing < 0 else "."))
+        if made:
+            lines.append("Runs made: " + ", ".join(f"{t.astimezone(IST):%a %d %H:%M}" for t in made) + " IST.")
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as f:
