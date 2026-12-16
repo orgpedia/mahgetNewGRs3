@@ -134,3 +134,19 @@ def test_no_index_no_packing(tmp_path):
     with pytest.raises(SystemExit, match="make import"):
         hf_zip.run(infos, pdfs, lfs)
     assert not (lfs / "pdfs/mahfin/mahfin_index.tsv").exists() and not (lfs / "to_upload.txt").exists()
+
+
+def test_one_writer_manifest(tmp_path):
+    from mahgetgrs_import import check_lfs
+    lfs, fresh = tmp_path / "LFS", tmp_path / "fresh"
+    for root in (lfs, fresh):
+        (root / "pdfs/mahfin").mkdir(parents=True)
+        (root / "pdfs/mahfin/mahfin_files.txt").write_text("2026-12/a.pdf\n")
+        (root / "pdfs/mahfin/mahfin_index.tsv").write_text("zip\tmember\tstart\tend\tsize\tsha1\n")
+    assert check_lfs.manifest_compare(lfs, fresh)[0].endswith("run `make import` first")
+    check_lfs.manifest_write(lfs)
+    (lfs / "pdfs/mahfin/mahfin_files.txt").write_text("2026-12/a.pdf\n2023-06/b.pdf\n")  # our hf_zip: no matter
+    assert check_lfs.manifest_compare(lfs, fresh) == []
+    (fresh / "pdfs/mahfin/mahfin_index.tsv").write_text("zip\tmember\tstart\tend\tsize\tsha1\nx\ty\t1\t2\t2\tZ\n")
+    assert check_lfs.manifest_compare(lfs, fresh) == [
+        "changed on the dataset since `make import`: pdfs/mahfin/mahfin_index.tsv"]  # another push came between

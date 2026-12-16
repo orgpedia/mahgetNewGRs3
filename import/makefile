@@ -83,6 +83,7 @@ import: pull_hf
 pull_hf:
 	@if [ -s $(LFS)/to_upload.txt ] && [ -z "$(FORCE)" ]; then echo "pull: $(LFS)/to_upload.txt lists files not pushed yet; pulling would overwrite them (FORCE=1 to pull anyway)"; exit 1; fi
 	uv run hf download $(DATASET) --repo-type dataset --local-dir $(LFS) --include "pdfs/*/*_files.txt" --include "pdfs/*/*_index.tsv"
+	$(RUN) hf_manifest --lfs $(LFS) --write
 	$(MAKE) --no-print-directory hfinfo
 
 hfinfo:
@@ -140,15 +141,22 @@ publish:
 # of to_upload.txt and every department's index (an index's byte ranges hold only for the zips sent with it; stage 1b
 # wrote all 33), the paths of to_delete.txt removed; then the files lists read back, hfinfo `packed` ->
 # `success`, the pushed PDFs removed from import/pdfs/; then the infos. Not run yet (December 8): try it with DRY_RUN=1.
+# One writer (SPEC.md §5.4): just before the upload, the dataset's lists and indexes are fetched again and must be
+# as `make import` fetched them; if another push came in between, this one stops instead of writing over it.
+# Only the lists and indexes hf_zip changed are uploaded (to_upload.txt), never all of them.
 push_hf: hf_zip check_lfs
 	@if [ ! -s $(LFS)/to_upload.txt ] && [ ! -s $(LFS)/to_delete.txt ]; then echo 'push_hf: nothing packed to push'; else \
+	  fresh=$$(mktemp -d) && \
+	  $(LOAD_ENV) $(HF) download $(DATASET) --repo-type dataset --local-dir $$fresh --include "pdfs/*/*_files.txt" --include "pdfs/*/*_index.tsv" >/dev/null && \
+	  $(RUN) hf_manifest --lfs $(LFS) --compare $$fresh && rm -rf $$fresh && \
 	  $(if $(DRY_RUN),echo would run:) $(LOAD_ENV) $(HF) upload $(DATASET) $(LFS) . --repo-type dataset \
-	    $$(sed 's/^/--include=/' $(LFS)/to_upload.txt) '--include=pdfs/*/*_index.tsv' \
+	    $$(sed 's/^/--include=/' $(LFS)/to_upload.txt) \
 	    $$( [ -s $(LFS)/to_delete.txt ] && sed 's/^/--delete=/' $(LFS)/to_delete.txt) \
 	    --commit-message "PDFs: $$(date -u +%Y-%m-%d)" && \
 	  $(if $(DRY_RUN),true,mv $(LFS)/to_upload.txt $(LFS)/pushed-$$(date -u +%Y%m%dT%H%M).txt; rm -f $(LFS)/to_delete.txt); fi
 	$(if $(DRY_RUN),@true,$(LOAD_ENV) $(HF) download $(DATASET) --repo-type dataset --local-dir $(LFS) --include "pdfs/*/*_files.txt")
 	$(if $(DRY_RUN),@true,$(RUN) hfinfo --lfs $(LFS) --pushed)
+	$(if $(DRY_RUN),@true,$(RUN) hf_manifest --lfs $(LFS) --write)
 	$(if $(DRY_RUN),@true,$(LOAD_ENV) $(HF) upload $(DATASET) import/infos infos --repo-type dataset --include '*.jsonl' \
 	    --commit-message "infos: after git $$(git rev-parse --short HEAD)")
 

@@ -152,3 +152,36 @@ def run(infos_root: Path, lfs_root: Path, report_path: Path, hashes: bool = True
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return [f"{k}: {len(v)}" for k, v in problems.items()], counts
+
+
+# --- One writer (SPEC.md §5.4): the dataset unchanged between `make import` and `make push_hf` -------------------
+
+MANIFEST = "import-manifest.tsv"
+
+
+def _lists_and_indexes(root: Path) -> dict[str, str]:
+    """Every files list and index under root/pdfs, by path, with its SHA-1."""
+    out = {}
+    for path in sorted((root / "pdfs").glob("*/*_files.txt")) + sorted((root / "pdfs").glob("*/*_index.tsv")):
+        out[str(path.relative_to(root))] = sha1_b32_bytes(path.read_bytes())
+    return out
+
+
+def manifest_write(lfs_root: Path) -> int:
+    """After `make import` (and after a push): the lists and indexes as the dataset has them, by SHA-1."""
+    entries = _lists_and_indexes(lfs_root)
+    (lfs_root / MANIFEST).write_text("".join(f"{p}\t{s}\n" for p, s in entries.items()), encoding="utf-8")
+    return len(entries)
+
+
+def manifest_compare(lfs_root: Path, fresh_root: Path) -> list[str]:
+    """Before a push: the lists and indexes fetched again (into fresh_root) against those `make import` fetched.
+    Any difference: someone else pushed in between, and this push would write over it."""
+    path = lfs_root / MANIFEST
+    if not path.exists():
+        return [f"{path} is not there: run `make import` first"]
+    then = dict(line.split("\t") for line in path.read_text(encoding="utf-8").splitlines() if line)
+    now = _lists_and_indexes(fresh_root)
+    return sorted([f"changed on the dataset since `make import`: {p}" for p in now if p in then and now[p] != then[p]]
+                  + [f"new on the dataset since `make import`: {p}" for p in now if p not in then]
+                  + [f"gone from the dataset since `make import`: {p}" for p in then if p not in now])

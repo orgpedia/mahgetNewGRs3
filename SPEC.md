@@ -1,6 +1,11 @@
 # mahgetNewGRs3: the Maharashtra GR crawler
 
-**Version:** 0.30 (December 15, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
+**Version:** 0.31 (December 16, 2026). Stage 0 built and run (§10); `download` built in part (§5.3); the rest not built.
+0.31: one writer, for real (§5.4): a CI run 20 hours late pushed at 07:29 UTC on December 16, and a `make push_hf`
+from a Mac at 07:53, made from lists fetched before, uploaded every index over it (13 GRs' bookkeeping lost; their
+PDFs safe; put back by `onetime/reindex.py` from the zips themselves). Now `make import` records the lists' and
+indexes' SHA-1s (`LFS/mahGRs/import-manifest.tsv`), `push_hf` fetches them again just before uploading and stops if
+any differ, and uploads only the lists and indexes hf_zip changed. Each run says its slot and how late GitHub started it.
 0.30: `make snapshot` and `make snapshot_compare` (§5.8): every six months, what the site lists in one write-once
 gzipped file from a full crawl's runs, and that file against the infos, a report only.
 0.29: once, by a person's decision, an exception to import.md §I7 rule 8 (sources only from the publisher): the 5,869

@@ -147,6 +147,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--no-hashes", action="store_true", help="ranges and sizes only, not every member's SHA-1")
     p.add_argument("--report", default="import/logs/check-lfs.md", type=Path)
 
+    p = sub.add_parser("hf_manifest", help="the dataset's lists and indexes by SHA-1: --write after import, "
+                                          "--compare DIR before a push (one writer)")
+    p.add_argument("--lfs", default="LFS/mahGRs", type=Path)
+    p.add_argument("--write", action="store_true")
+    p.add_argument("--compare", type=Path, help="a folder holding the lists and indexes just fetched again")
+
     p = sub.add_parser("copy_hdd", help="the PDFs here copied to the attached drive, the dataset's layout")
     p.add_argument("--hdd", default="/Volumes/4TB/orgpedia/LFS/mahGRs", type=Path)
     p.add_argument("--dry-run", action="store_true")
@@ -253,6 +259,19 @@ def main(argv: list[str] | None = None) -> int:
         _print_counts("check_lfs", counts)
         print(f"check_lfs: {'problems: ' + '; '.join(problems) if problems else 'no problems'}; see {args.report}")
         return 1 if problems else 0
+    elif args.program == "hf_manifest":
+        from mahgetgrs_import import check_lfs
+        if args.compare:
+            differences = check_lfs.manifest_compare(args.lfs, args.compare)
+            for d in differences[:20]:
+                print(f"push_hf: {d}")
+            if differences:
+                print(f"push_hf: STOPPED, {len(differences)} difference(s): another push reached the dataset after "
+                      "`make import`. Run `make import`, then `make push_hf` again (hf_zip starts from the new lists).")
+                return 1
+            print("push_hf: the dataset's lists and indexes are as `make import` fetched them: one writer")
+        if args.write:
+            print(f"hf_manifest: {check_lfs.manifest_write(args.lfs)} lists and indexes recorded")
     elif args.program == "copy_hdd":
         from mahgetgrs_import import copy_hdd
         _print_counts("copy_hdd", copy_hdd.run(infos, pdfs, args.hdd, args.dry_run))
