@@ -147,7 +147,7 @@ mahhea:
 
 mahhome:
   name_en: Home Department
-  names_listed: ["Home Department", "Home Department (From 24-June-2026)", "Home Department (Since 24-June-2026)", "गृह विभाग", "गृह विभाग (२४ जून २०२६ पासून)"]
+  names_listed: ["Home Department", "Home Department (From 24-June-2026)", "Home Department (Since 24-June-2026)", "गृह विभाग", "गृह विभाग (२४ जून २०२६ पासून)", "Home Department (Till 23-June-2026)", "गृह विभाग (२३ जून २०२६ पर्यंत)"]
   form_option: "29"
   portal_from: "2026-06-24"
   split_off: [mahtransport2026]
