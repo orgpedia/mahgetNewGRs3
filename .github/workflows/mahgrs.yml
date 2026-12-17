@@ -11,9 +11,9 @@ name: mahgrs
 
 on:
   # On since December 12, 2026. Times are UTC; the weekly string is the same in MODE below.
-  schedule:
-    - cron: "37 15 * * 1-6"  # Mon–Sat 21:07 IST: daily
-    - cron: "37 3 * * 6,0"   # Sat and Sun 09:07 IST: weekly
+#  schedule:
+#    - cron: "37 15 * * 1-6"  # Mon–Sat 21:07 IST: daily
+#    - cron: "37 3 * * 6,0"   # Sat and Sun 09:07 IST: weekly
   workflow_dispatch:
     inputs:
       mode:
