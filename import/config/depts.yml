@@ -32,7 +32,7 @@
 
 mahadmin:
   name_en: General Administration Department
-  names_listed: ["General Administration Department", "General Administration Department (From 24-June-2026)", "General Administration Department (Since 24-June-2026)", "सामान्य प्रशासन विभाग (२४ जून २०२६ पासून)"]
+  names_listed: ["General Administration Department", "General Administration Department (From 24-June-2026)", "General Administration Department (Since 24-June-2026)", "सामान्य प्रशासन विभाग (२४ जून २०२६ पासून)", "General Administration Department (Till 23-June-2026)", "सामान्य प्रशासन विभाग (२३ जून २०२६ पर्यंत)"]
   form_option: "07"
   portal_from: "2026-06-24"
   split_off: [mahipr2026, mahprotocol2026]
@@ -329,7 +329,7 @@ mahsoc:
 
 mahsoil:
   name_en: Water Conservation Department
-  names_listed: ["Soil & Water Conservation Department", "Soil and Water Conservation Department (From 24-June-2026)", "Soil and Water Conservation Department (Since 24-June-2026)", "जलसंधारण विभाग (२३ जून २०२६ पर्यंत)", "Water Conservation Department (Till 23-June-2026)"]
+  names_listed: ["Soil & Water Conservation Department", "Soil and Water Conservation Department (From 24-June-2026)", "Soil and Water Conservation Department (Since 24-June-2026)", "जलसंधारण विभाग (२३ जून २०२६ पर्यंत)", "Water Conservation Department (Till 23-June-2026)", "Water Conservation Department(Till 23-June-2026)"]
   form_option: "26"
   portal_until: "2026-06-23"
   masthead:
