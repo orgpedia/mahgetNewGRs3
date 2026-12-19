@@ -83,6 +83,7 @@ import: pull_hf
 pull_hf:
 	@if [ -s $(LFS)/to_upload.txt ] && [ -z "$(FORCE)" ]; then echo "pull: $(LFS)/to_upload.txt lists files not pushed yet; pulling would overwrite them (FORCE=1 to pull anyway)"; exit 1; fi
 	uv run hf download $(DATASET) --repo-type dataset --local-dir $(LFS) --include "pdfs/*/*_files.txt" --include "pdfs/*/*_index.tsv"
+	$(RUN) stale_zips --lfs $(LFS)
 	$(RUN) hf_manifest --lfs $(LFS) --write
 	$(MAKE) --no-print-directory hfinfo
 

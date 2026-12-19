@@ -185,3 +185,26 @@ def manifest_compare(lfs_root: Path, fresh_root: Path) -> list[str]:
     return sorted([f"changed on the dataset since `make import`: {p}" for p in now if p in then and now[p] != then[p]]
                   + [f"new on the dataset since `make import`: {p}" for p in now if p not in then]
                   + [f"gone from the dataset since `make import`: {p}" for p in then if p not in now])
+
+
+def stale_zips(lfs_root: Path, dry_run: bool = False) -> Counter:
+    """After `make import` fetched the lists and indexes: a zip here whose members and ranges are not its index's rows
+    is older than the dataset's (a push from elsewhere changed it, e.g. a job's): renamed `.stale`, so `hf_zip`
+    fetches the dataset's again and `check_lfs` does not stop the next push on it."""
+    counts: Counter = Counter()
+    rows: dict[str, set[tuple[str, str, str]]] = {}
+    for idx in (lfs_root / "pdfs").glob("*/*_index.tsv"):
+        for line in idx.read_text(encoding="utf-8").splitlines()[1:]:
+            z, m, start, end, *_ = line.split("\t")
+            rows.setdefault(z, set()).add((m, start, end))
+    for path in sorted((lfs_root / "pdfs").glob("*/*.zip")):
+        z = str(path.relative_to(lfs_root))
+        here = {(m.name, str(m.start), str(m.end)) for m in members(path)}
+        if here == rows.get(z, set()):
+            counts["zips as the dataset has them"] += 1
+            continue
+        counts["zips older than the dataset's: renamed .stale"] += 1
+        print(f"stale_zips: {z}: not as the dataset's index has it -> {z}.stale", flush=True)
+        if not dry_run:
+            path.rename(path.with_name(path.name + ".stale"))
+    return counts

@@ -44,7 +44,6 @@ from mahgetgrs_import.lib.filecheck import check
 from mahgetgrs_import.lib.hashes import sha1_b32_bytes
 from mahgetgrs_import.lib.infos import InfoStore, new_status_row, now_utc, on_hf
 from mahgetgrs_import.lib.progress import Progress
-from mahgetgrs_import.lib.zips import members
 
 META_URL = "https://archive.org/metadata/{identifier}"
 FILE_URL = "https://archive.org/download/{identifier}/{name}"
@@ -252,23 +251,8 @@ def record(infos_root: Path, pdfs_root: Path, stage: Path = STAGE, dry_run: bool
 
 
 def stale_zips(lfs_root: Path, dry_run: bool = False) -> Counter:
-    counts: Counter = Counter()
-    rows: dict[str, set[tuple[str, str, str]]] = {}
-    for idx in (lfs_root / "pdfs").glob("*/*_index.tsv"):
-        for line in idx.read_text(encoding="utf-8").splitlines()[1:]:
-            z, m, start, end, *_ = line.split("\t")
-            rows.setdefault(z, set()).add((m, start, end))
-    for path in sorted((lfs_root / "pdfs").glob("*/*.zip")):
-        z = str(path.relative_to(lfs_root))
-        here = {(m.name, str(m.start), str(m.end)) for m in members(path)}
-        if here == rows.get(z, set()):
-            counts["zips as the dataset has them"] += 1
-            continue
-        counts["zips older than the dataset's: renamed .stale"] += 1
-        print(f"from_archive: {z}: not as the dataset's index has it -> {z}.stale", flush=True)
-        if not dry_run:
-            path.rename(path.with_name(path.name + ".stale"))
-    return counts
+    from mahgetgrs_import.check_lfs import stale_zips as set_aside  # now part of `make import`
+    return set_aside(lfs_root, dry_run)
 
 
 def main(argv: list[str] | None = None) -> int:
