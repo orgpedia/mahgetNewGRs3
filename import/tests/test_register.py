@@ -71,6 +71,40 @@ def test_both_languages_joined(tmp_path):
     assert url["department_listed_mr"].startswith("वित्त")
 
 
+def test_english_only_gr_gets_its_marathi_from_a_later_crawl(tmp_path):
+    """The jobs read English only from December 11 to 22 (SPEC.md §5.1): a GR they found is given its Marathi title,
+    department and link when a crawl in both languages lists it again; its English fields and its filing stay."""
+    en = "https://gr.maharashtra.gov.in/Site/Upload/Government%20Resolutions/English/"
+    mr = "https://gr.maharashtra.gov.in/Site/Upload/Government%20Resolutions/Marathi/"
+    key = "202612151200000001"
+    english = {**_row(key, "Finance Department", "2026-12-15"), "title": "English title",
+               "source_url": f"{en}{key}.pdf", "lang": "en", "fetched_at_utc": "2026-12-15T18:00:00Z"}
+    infos = tmp_path / "infos"
+    first = tmp_path / "crawl" / "2026-12-15T1800-crawl"
+    first.mkdir(parents=True)
+    (first / "rows.jsonl").write_text(json.dumps(english) + "\n")
+    assert register.run(first, infos, Depts(CONFIG))["new"] == 1
+    url = InfoStore(infos).load().get("urlinfos", key)
+    assert url["title_en"] == "English title" and "title_mr" not in url
+
+    later = tmp_path / "crawl" / "2026-12-26T0400-crawl"
+    later.mkdir()
+    marathi = {**_row(key, "वित्त विभाग (२३ जून २०२६ पर्यंत)", "2026-12-15"), "title": "मराठी शीर्षक",
+               "source_url": f"{mr}{key}.pdf", "lang": "mr", "fetched_at_utc": "2026-12-26T04:00:01Z"}
+    rows = [{**english, "fetched_at_utc": "2026-12-26T04:00:00Z"}, marathi]
+    (later / "rows.jsonl").write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n")
+    counts = register.run(later, infos, Depts(CONFIG))
+    assert counts["known"] == 1 and counts["new"] == 0
+    assert counts["Marathi title, department and link recorded or updated"] == 1
+    store = InfoStore(infos).load()
+    url = store.get("urlinfos", key)
+    assert url["title_mr"] == "मराठी शीर्षक" and url["source_url_mr"] == f"{mr}{key}.pdf"
+    assert url["department_listed_mr"].startswith("वित्त")
+    assert url["title"] == "English title" and url["source_url"] == f"{en}{key}.pdf"
+    assert url["department_code"] == "mahfin" and url["listed_in"] == ["mahfin"]
+    assert store.where[key] == ("mahfin", "2026") and url["last_seen_utc"] == "2026-12-26T04:00:01Z"
+
+
 def test_one_code_two_grs_get_their_own_keys(tmp_path):
     infos = tmp_path / "infos"
     first = tmp_path / "crawl" / "2026-12-01T1200-crawl"

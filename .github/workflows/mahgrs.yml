@@ -2,6 +2,8 @@
 #   fetch    crawl, download (+pdfinfo), push_hf, check, status; its infos committed; the day's PDFs kept as an artifact
 #   archive  archive.org from those PDFs; its infos committed. It starts when fetch ends, even after a failed step,
 #            and runs in its own group, so a bad day at archive.org never holds up the next fetch.
+# No schedule since December 17, 2026: every run is started by hand (Actions, mahgrs, Run workflow; mode daily or
+# weekly). When the schedule is on:
 # Mon–Sat 21:07 IST: make daily, then make daily_archive (only the day's PDFs).
 # Sat and Sun 09:07 IST: make weekly (21 days, MAX_ATTEMPTS=13, then hf_squash), then make weekly_archive (the
 # backlog). Twice, so the weekend is covered if GitHub drops one; the second finds little to do.
@@ -10,7 +12,8 @@
 name: mahgrs
 
 on:
-  # On since December 12, 2026. Times are UTC; the weekly string is the same in MODE below.
+  # On December 12 to 17, 2026; off since, runs started by hand: take the # off the next three lines to switch it
+  # on again. Times are UTC; the weekly string is the same in MODE below.
 #  schedule:
 #    - cron: "37 15 * * 1-6"  # Mon–Sat 21:07 IST: daily
 #    - cron: "37 3 * * 6,0"   # Sat and Sun 09:07 IST: weekly

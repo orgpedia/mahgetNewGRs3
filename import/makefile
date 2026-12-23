@@ -19,6 +19,10 @@ LOAD_ENV := set -a; [ -f .env ] && . ./.env; set +a;
 DAYS_AGO = $(shell python3 -c 'import datetime,sys; print(datetime.date.today() - datetime.timedelta(days=int(sys.argv[1])))' $(1))
 DAILY_DAYS := 7
 WEEKLY_DAYS := 21
+# The jobs' crawl reads the listing in both languages, page N in English then in Marathi, so every GR gets its
+# Marathi title, department name and link (title_mr, department_listed_mr, source_url_mr) as well as the English
+# ones (SPEC.md §5.1, §5.2). Each page is read twice. CRAWL_LANGS=en for one run in English only.
+CRAWL_LANGS ?= en,mr
 # The archive job (import.md 1.3 §I7a): seconds before no new GR is started, out of GitHub's 6 hours a job; and
 # the weekend backlog's month zips fetched from HuggingFace a run, newest first (about 15 MB each, at most 143).
 ARCHIVE_BUDGET := 18000
@@ -46,9 +50,10 @@ help:
 	@echo '  make backfill WHAT=crawl|download|wayback|archive   the backlog, by hand, never with the jobs'
 	@echo '  make check            the infos checked; report in import/logs/ (SINCE=2025-06-01)'
 	@echo '  make status           the counts, into README.md'
-	@echo '  make daily            crawl (last $(DAILY_DAYS) days, STOP_KNOWN=2), download, push_hf, check, status'
-	@echo '  make weekly           crawl and download over $(WEEKLY_DAYS) days (MAX_ATTEMPTS=13), push_hf, hf_squash,'
-	@echo '                        check, status'
+	@echo '  make daily            crawl (last $(DAILY_DAYS) days, STOP_KNOWN=2, in $(CRAWL_LANGS)), download, push_hf,'
+	@echo '                        check, status (CRAWL_LANGS=en: English only)'
+	@echo '  make weekly           crawl (in $(CRAWL_LANGS)) and download over $(WEEKLY_DAYS) days (MAX_ATTEMPTS=13), push_hf,'
+	@echo '                        hf_squash, check, status'
 	@echo '  make daily_archive    archive.org: only the PDFs here (the day'"'"'s, in the job), BUDGET=$(ARCHIVE_BUDGET) s'
 	@echo '  make weekly_archive   archive.org: the backlog, $(ARCHIVE_ZIPS) month zips a run (ARCHIVE_ZIPS=), then'
 	@echo '                        archive_metadata'
@@ -138,10 +143,11 @@ download:
 publish:
 	@rc=0; for t in push_hf push_wayback push_archive; do $(MAKE) --no-print-directory $$t || rc=1; done; exit $$rc
 
-# hf_zip (the zips the dataset has and LFS/ lacks fetched first), check_lfs, then one commit: the zips and files lists
-# of to_upload.txt and every department's index (an index's byte ranges hold only for the zips sent with it; stage 1b
-# wrote all 33), the paths of to_delete.txt removed; then the files lists read back, hfinfo `packed` ->
-# `success`, the pushed PDFs removed from import/pdfs/; then the infos. Not run yet (December 8): try it with DRY_RUN=1.
+# hf_zip (the zips the dataset has and LFS/ lacks fetched first), check_lfs, then one commit: the zips, files lists
+# and indexes of to_upload.txt (an index's byte ranges hold only for the zips sent with it), the paths of
+# to_delete.txt removed; then the files lists read back, hfinfo `packed` ->
+# `success`, the pushed PDFs removed from import/pdfs/; then the infos. Run by every fetch job since December 11;
+# DRY_RUN=1 shows what it would send.
 # One writer (SPEC.md §5.4): just before the upload, the dataset's lists and indexes are fetched again and must be
 # as `make import` fetched them; if another push came in between, this one stops instead of writing over it.
 # Only the lists and indexes hf_zip changed are uploaded (to_upload.txt), never all of them.
@@ -216,11 +222,11 @@ status:
 # Archive.org is not in them: it is a job of its own after them (daily_archive, weekly_archive), so a bad day there
 # never holds up the PDFs. Wayback is by hand only (make push_wayback, make backfill WHAT=wayback).
 daily:
-	@rc=0; for t in "crawl SINCE=$(call DAYS_AGO,$(DAILY_DAYS)) STOP_KNOWN=2" "download SINCE=$(call DAYS_AGO,$(DAILY_DAYS))" \
+	@rc=0; for t in "crawl SINCE=$(call DAYS_AGO,$(DAILY_DAYS)) STOP_KNOWN=2 LANGS=$(CRAWL_LANGS)" "download SINCE=$(call DAYS_AGO,$(DAILY_DAYS))" \
 	    push_hf check status; do $(MAKE) --no-print-directory $$t || rc=1; done; exit $$rc
 
 weekly:
-	@rc=0; for t in "crawl SINCE=$(call DAYS_AGO,$(WEEKLY_DAYS))" "download SINCE=$(call DAYS_AGO,$(WEEKLY_DAYS)) MAX_ATTEMPTS=13" \
+	@rc=0; for t in "crawl SINCE=$(call DAYS_AGO,$(WEEKLY_DAYS)) LANGS=$(CRAWL_LANGS)" "download SINCE=$(call DAYS_AGO,$(WEEKLY_DAYS)) MAX_ATTEMPTS=13" \
 	    push_hf hf_squash check status; do $(MAKE) --no-print-directory $$t || rc=1; done; exit $$rc
 
 # Only the PDFs here: in the job, the day's downloads, brought from the fetch job's artifact. The rest wait for
