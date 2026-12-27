@@ -47,8 +47,8 @@ def run(infos_root: Path, pdfs_root: Path, config_dir: Path, dry_run: bool = Fal
         if not code:
             counts[f"still no department: {listed}"] += 1
             continue
-        add_language(url, "mr" if "/Marathi/" in (url.get("source_url") or "") else "en",
-                     url.get("title", ""), listed, url.get("source_url", ""))
+        lang = "mr" if "/Marathi/" in (url.get("source_url") or "") else "en"
+        add_language(url, lang, url.get("title", ""), listed, {f"source_url_{lang}": url.get("source_url", "")})
         url["department_code"] = code
         url["listed_in"] = [code if d == UNKNOWN else d for d in url.get("listed_in", [])] or [code]
         url["updated_at_utc"] = ts

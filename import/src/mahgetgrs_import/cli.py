@@ -81,14 +81,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--since", default="", help="stop at a page whose every row is older (YYYY-MM-DD)")
     p.add_argument("--langs", default="en", help="the listing's languages, in step: en, mr or en,mr")
     p.add_argument("--resume", type=Path, help="a stopped run's folder: go on from the last page it finished")
-    p.add_argument("--start-page", type=int, default=0, help="start at this page (the Page No. box), not page 1")
-    p.add_argument("--from-date", default="", help="a GR date window, YYYY-MM-DD (with --to-date): no captcha")
-    p.add_argument("--to-date", default="")
+    p.add_argument("--start-page", type=int, default=0, help="start at this page (/gr?page=N), not page 1")
     p.add_argument("--stop-known", type=int, default=0, help="stop after this many pages in a row of known GRs (0: off)")
     p.add_argument("--max-pages", type=int, default=0)
     p.add_argument("--budget", type=float, default=0)
     p.add_argument("--job", default="crawl", help="the run's name in its run_id")
-    p.add_argument("--headed", action="store_true", help="show the browser")
     p.add_argument("--crawl-root", default="import/crawl", type=Path)
 
     p = sub.add_parser("snapshot", help="what the site listed at a full crawl: one write-once gzipped file")
@@ -98,9 +95,6 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("snapshot_compare", help="a snapshot against the infos: a report, nothing changed")
     p.add_argument("snapshot", type=Path, help="import/snapshots/<YYYY-MM-DD>.jsonl.gz")
-
-    p = sub.add_parser("recon", help="a visible browser on the GR site; every page you load is saved (Part 2 recon)")
-    p.add_argument("--crawl-root", default="import/crawl", type=Path)
 
     p = sub.add_parser("register", help="a crawl's rows into the infos (the latest crawl unless --run)")
     p.add_argument("--run", type=Path)
@@ -220,19 +214,19 @@ def main(argv: list[str] | None = None) -> int:
                                            args.keep_zips, args.budget))
     elif args.program == "crawl":
         from mahgetgrs_import import crawl
-        if not args.since and not args.resume and not args.from_date:
+        if not args.since and not args.resume:
             parser.error("crawl: --since is needed (or --resume)")
-        crawl.crawl(args.crawl_root, infos, load_settings(args.config), args.since, args.stop_known, args.max_pages,
-                    args.budget, args.job, args.headed, tuple(args.langs.split(",")), args.resume, args.start_page, args.from_date, args.to_date)
+        _, record = crawl.crawl(args.crawl_root, infos, load_settings(args.config), args.since, args.stop_known,
+                                args.max_pages, args.budget, args.job, tuple(args.langs.split(",")), args.resume,
+                                args.start_page)
+        if crawl.failed(record["stop_reason"]):
+            return 1  # the job shows it (SPEC.md §7.3); register still takes the pages read
     elif args.program == "snapshot":
         from mahgetgrs_import import snapshot
         _print_counts("snapshot", snapshot.run(args.runs, infos, depts, args.out, args.date))
     elif args.program == "snapshot_compare":
         from mahgetgrs_import import snapshot
         _print_counts("snapshot_compare", snapshot.compare(args.snapshot, infos, Path("import/logs")))
-    elif args.program == "recon":
-        from mahgetgrs_import import recon
-        recon.run(args.crawl_root)
     elif args.program == "register":
         from mahgetgrs_import import register
         run_dir = args.run or register.latest_run(args.crawl_root)

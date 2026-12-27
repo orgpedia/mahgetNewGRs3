@@ -67,8 +67,8 @@ jobs:
 
       - uses: astral-sh/setup-uv@v6
 
-      - name: Install (Python from .python-version, Chromium)
-        run: make install && make install_browser DEPS=1
+      - name: Install (Python from .python-version; the crawl needs no browser since December 27, 2026)
+        run: make install
 
       - name: The dataset's files lists and indexes (make import)
         run: make import

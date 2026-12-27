@@ -76,8 +76,9 @@ def test_marathi_names_then_refile(tmp_path):
 
 def test_both_languages():
     url = {"title": "शीर्षक", "department_listed": "वित्त विभाग", "source_url": f"{MR}1.pdf"}
-    assert add_language(url, "mr", "शीर्षक", "वित्त विभाग", f"{MR}1.pdf")
-    assert add_language(url, "en", "A title", "Finance Department", "https://x/English/1.pdf")
+    mr = {"source_url_mr": f"{MR}1.pdf"}
+    assert add_language(url, "mr", "शीर्षक", "वित्त विभाग", mr)
+    assert add_language(url, "en", "A title", "Finance Department", {"source_url_en": "https://x/English/1.pdf"})
     assert url["title"] == "A title" and url["title_mr"] == "शीर्षक" and url["department_listed_en"] == "Finance Department"
-    assert not add_language(url, "mr", "शीर्षक", "वित्त विभाग", f"{MR}1.pdf")  # nothing new
-    assert add_language(url, "mr", "नवे शीर्षक", "वित्त विभाग", f"{MR}1.pdf") and url["title"] == "A title"
+    assert not add_language(url, "mr", "शीर्षक", "वित्त विभाग", mr)  # nothing new
+    assert add_language(url, "mr", "नवे शीर्षक", "वित्त विभाग", mr) and url["title"] == "A title"

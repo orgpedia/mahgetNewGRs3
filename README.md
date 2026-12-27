@@ -27,6 +27,10 @@ make check; make status
 (archive.org). The schedule is off since December 17, 2026: start a run by hand (Actions, mahgrs, Run workflow; mode
 `daily` or `weekly`). Each job commits its own infos; the Wayback Machine is by hand (`make push_wayback`).
 
+Since December 27, 2026 the crawl reads the new GR site (https://gr.maharashtra.gov.in/gr) with plain HTTP, no
+browser, in English and Marathi. For a GR we already hold it keeps our titles, department names and links, and writes
+where the site differs to the run's `differs.tsv` (`SPEC.md` §5.1, §5.2).
+
 ## Status
 
 Refreshed by hand: `make status`, then commit `README.md` (the jobs write it on their runner, and commit only the

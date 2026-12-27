@@ -15,7 +15,7 @@ import re
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterable, Iterator
+from typing import Container, Iterable, Iterator
 
 KINDS = ("urlinfos", "downloadinfos", "pdfinfos", "hfinfos", "waybackinfos", "archiveinfos")
 STATUS_KINDS = tuple(kind for kind in KINDS if kind != "urlinfos")
@@ -68,6 +68,20 @@ def make_record_key(code: str | None, url: str | None = None, gr_date: str | Non
     date = (gr_date or "").replace("-", "")
     date = date if len(date) == 8 and date.isdigit() else "00000000"
     return date + f"{int(hashlib.sha1(code.encode('utf-8')).hexdigest(), 16) % 10**10:010d}"
+
+
+def known_key(key: str, known: Container[str]) -> str:
+    """The key of a GR we hold, for the longer code the GR site shows since December 24, 2026 (SPEC.md §5.2): for many
+    GRs before 2014 it adds 4 or 5 digits to the code we hold (``20110520105852001`` is now
+    ``2011052010585200119438``). A key of more than 18 digits that we do not hold is the GR we hold under its longest
+    first digits (15 or more); any other key is itself. 18 digits and fewer are never matched this way: a new GR's
+    code is 18 digits, and the first 15 to 17 of it are never an older GR's (the first 14 are its upload time)."""
+    if len(key) <= 18 or key in known:
+        return key
+    for n in range(len(key) - 1, 14, -1):
+        if key[:n] in known:
+            return key[:n]
+    return key
 
 
 def on_hf(hf: dict | None) -> bool:

@@ -6,8 +6,12 @@ listed name (``names_listed`` in the depts files; a name on no department, or on
 reported, never guessed); then
 * a new GR: its urlinfo, filed by department and ``record_date`` (its GR date when first seen, never changed:
   import.md §I4); ``listed: true``; ``first_seen_utc``, ``last_seen_utc`` the time the listing page was fetched;
-* a known GR: ``last_seen_utc``, ``gr_date`` as the site shows it now (``record_date``, and so its files, stay), and
-  the department added to ``listed_in`` if it is listed under another one now; it stays where it was first filed.
+* a known GR: **ours kept** (December 27, 2026): its titles, department names, links, department and ``listed_in``
+  stay as we hold them; a field it lacks is taken from the listing (a GR the jobs found in English only gets its
+  Marathi), and where the listing says otherwise, the difference is counted and written to the run's
+  ``differs.tsv``, never to the infos. ``last_seen_utc`` and ``gr_date`` as the site shows it now (``record_date``,
+  and so its files, stay). Where the site shows another code for it (a longer one, ``known_key``; its dots dropped),
+  ``unique_code_site``.
 
 One code, two GRs (SPEC.md §5.2): the site lists a few codes under two departments, or twice in one department with
 trailing dots added (``202303292145018217`` and ``202303292145018217.........``). Each such listing is a GR of its
@@ -18,9 +22,16 @@ number of dots (four digits: never equal to a department's suffix).
 ``suffix_of`` and ``key_suffix`` say so; ``unique_code`` keeps the site's code, dots and all. Keys already in the infos
 never change. A suffixed key equal to any other key or code, now or later, stops the run: no collision, ever.
 
+A GR listed once in a crawl, under another department than ours, is a GR we hold listed under a new name (the new
+site relabels departments), not a second GR: only two listings of a code in one crawl make a second one, or a second
+GR we already hold under its suffixed key.
+
 Each listing's language (a crawl with ``--langs en,mr`` has both) is kept: ``title_en``/``title_mr``,
-``department_listed_en``/``_mr``, ``source_url_en``/``_mr`` (both titles are used to match the GR's text); the main
-``title``, ``department_listed``, ``source_url`` are the English ones. English rows are taken first.
+``department_listed_en``/``_mr`` (both titles are used to match the GR's text); the main ``title`` and
+``department_listed`` are the English ones. The links: on the new site both listings give the PDF's links,
+``source_url_mr`` (``/gr/<code>/mr``) and ``source_url_en`` (``/gr/<code>/en``, for most GRs before December 24,
+2026), and a new GR's ``source_url`` is the Marathi one; a row of the old site (``source_url`` only) gives
+``source_url_<its language>``. English rows are taken first.
 """
 
 from __future__ import annotations
@@ -28,12 +39,13 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
+from collections.abc import Container
 from pathlib import Path
 
 import yaml
 
 from mahgetgrs_import.lib.depts import Depts, normalize_name
-from mahgetgrs_import.lib.infos import UNKNOWN, InfoStore, make_record_key, now_utc, partition_year
+from mahgetgrs_import.lib.infos import UNKNOWN, InfoStore, known_key, make_record_key, now_utc, partition_year
 
 
 def latest_run(crawl_root: Path) -> Path:
@@ -51,21 +63,57 @@ def listing_language(row: dict) -> str:
     return "mr" if "/Marathi/" in (row.get("source_url") or "") else "en"
 
 
-def add_language(url: dict, lang: str, title: str, listed: str, source_url: str) -> bool:
-    """Keep a listing's title, department name and link under ``_en``/``_mr`` (both are used to match the GR's text),
-    the latest listing's. The main ``title``, ``department_listed``, ``source_url`` are the English ones once there
-    are English ones. True if anything changed."""
-    new = {f"title_{lang}": title, f"department_listed_{lang}": listed, f"source_url_{lang}": source_url}
+def row_links(row: dict, lang: str) -> dict[str, str]:
+    """The PDF's links a row gives: on the new site both (``pdf_mr``, ``pdf_en``), whatever the listing's language;
+    on the old site its ``source_url``, under its language."""
+    if "pdf_mr" in row or "pdf_en" in row:
+        return {"source_url_mr": row.get("pdf_mr") or "", "source_url_en": row.get("pdf_en") or ""}
+    return {f"source_url_{lang}": row.get("source_url") or ""}
+
+
+def _same(a: str | None, b: str | None) -> bool:
+    return " ".join((a or "").split()) == " ".join((b or "").split())
+
+
+def add_language(url: dict, lang: str, title: str, listed: str, links: dict[str, str]) -> bool:
+    """A new GR's listing in ``lang``: its title and department name under ``_en``/``_mr`` (both are used to match the
+    GR's text), its links. The main ``title`` and ``department_listed`` are the English ones once there are English
+    ones. True if anything changed."""
+    new = {f"title_{lang}": title, f"department_listed_{lang}": listed, **{k: v for k, v in links.items() if v}}
     if all(url.get(k) == v for k, v in new.items()) and (lang != "en" or url.get("title") == title):
         return False
-    if lang == "mr" and not url.get("title_mr") and not url.get("title_en") and "/Marathi/" not in (url.get("source_url") or ""):
-        # a record made from an English listing before the languages were kept apart
-        url.update(title_en=url.get("title", ""), department_listed_en=url.get("department_listed", ""),
-                   source_url_en=url.get("source_url", ""))
     url.update(new)
     if lang == "en":
-        url.update(title=title, department_listed=listed, source_url=source_url)
+        url.update(title=title, department_listed=listed)
     return True
+
+
+def keep_ours(url: dict, lang: str, title: str, listed: str, links: dict[str, str]) -> tuple[bool, list[tuple]]:
+    """A known GR's listing in ``lang``: what we hold stays (December 27, 2026: the new site's titles and department
+    names are not always right); a field we lack is taken from the listing. Returns whether anything changed, and the
+    differences (field, ours, the site's) for the run's ``differs.tsv``. Links are never differences: the new site's
+    are of another form."""
+    changed = False
+    if not url.get("title_en") and not url.get("title_mr") and url.get("title"):
+        # a record made before the languages were kept apart: its main fields are its listing's, by its link
+        main = "mr" if "/Marathi/" in (url.get("source_url") or "") else "en"
+        url.update({f"title_{main}": url["title"], f"department_listed_{main}": url.get("department_listed", ""),
+                    f"source_url_{main}": url.get("source_url", "")})
+        changed = True
+    differs = []
+    filled_title = False
+    for name, value in {f"title_{lang}": title, f"department_listed_{lang}": listed, **links}.items():
+        if not value:
+            continue
+        if not url.get(name):
+            url[name] = value
+            changed = True
+            filled_title |= name == f"title_{lang}"
+        elif not name.startswith("source_url") and not _same(url[name], value):
+            differs.append((name, url[name], value))
+    if lang == "en" and filled_title:  # the main fields are the English ones once there are English ones
+        url.update(title=url["title_en"], department_listed=url.get("department_listed_en") or url.get("department_listed", ""))
+    return changed, differs
 
 
 class KeyCollision(SystemExit):
@@ -91,25 +139,31 @@ def load_name_codes(config_dir: Path) -> dict[str, str]:
     return {normalize_name(str(code)): str(entry["record_key"]) for code, entry in data.items()}
 
 
-def plain_key(row: dict, name_codes: dict[str, str]) -> str:
-    """The row's record_key before any suffix: from the name-code table for a code without digits, else its digits."""
+def plain_key(row: dict, name_codes: dict[str, str], known: Container[str] = ()) -> str:
+    """The row's record_key before any suffix: from the name-code table for a code without digits, else its digits;
+    a longer code the new site shows for a GR we hold, that GR's key (``known_key``)."""
     code = row.get("unique_code") or ""
     if not re.search(r"\d", code):
         mapped = name_codes.get(normalize_name(code))
         if mapped:
             return mapped
-    return make_record_key(code, row["source_url"], row["gr_date"])
+    return known_key(make_record_key(code, row["source_url"], row["gr_date"]), known)
 
 
 def departments(rows: list[dict], depts: Depts, counts: Counter) -> list[str | None]:
     """Each row's department: its listed name (an ambiguous one settled by the code's digits); where a GR's English and
     Marathi rows (the same page and place in a two-language crawl) disagree, the Marathi one."""
     found = [depts.code_for(normalize_name(r["department_listed"]), r.get("unique_code")) for r in rows]
-    same_gr = lambda r: (r.get("page"), r.get("position"), re.sub(r"\D", "", r.get("unique_code") or ""))  # noqa: E731
-    marathi = {same_gr(r): d
-               for r, d in zip(rows, found) if (r.get("lang") or listing_language(r)) == "mr" and d}
+    lang_of = lambda r: r.get("lang") or listing_language(r)  # noqa: E731
+    digits = lambda r: re.sub(r"\D", "", r.get("unique_code") or "")  # noqa: E731
+    # the same GR: by its code, the languages' pages being read apart (a GR posted meanwhile shifts the rows); a code
+    # listed twice in a language, by its page and place as well
+    listed = {lang: Counter(digits(r) for r in rows if lang_of(r) == lang) for lang in ("en", "mr")}
+    once = lambda d: listed["en"][d] <= 1 and listed["mr"][d] <= 1  # noqa: E731
+    same_gr = lambda r: (digits(r),) if once(digits(r)) else (r.get("page"), r.get("position"), digits(r))  # noqa: E731
+    marathi = {same_gr(r): d for r, d in zip(rows, found) if lang_of(r) == "mr" and d}
     for n, (r, d) in enumerate(zip(rows, found)):
-        if (r.get("lang") or listing_language(r)) != "en":
+        if lang_of(r) != "en":
             continue
         m = marathi.get(same_gr(r))
         if m and m != d:
@@ -123,7 +177,7 @@ def assign_keys(rows: list[dict], store: InfoStore, depts: Depts, dept: list[str
     """Each row's record key (module docstring): the plain key, or it with a numeric suffix."""
     name_codes = load_name_codes(depts.config_dir) if name_codes is None else name_codes
     dept = dept if dept is not None else departments(rows, depts, Counter())
-    base = [plain_key(r, name_codes) for r in rows]
+    base = [plain_key(r, name_codes, store.rows["urlinfos"]) for r in rows]
     forms: dict[str, dict[tuple[str, int], str]] = {}  # plain key -> (department, tail) -> latest GR date
     for r, b, d in zip(rows, base, dept):
         if b and d:
@@ -158,6 +212,8 @@ def assign_keys(rows: list[dict], store: InfoStore, depts: Depts, dept: list[str
                 suffix = depts.option_of(d) + ("" if t == first else f"00{t:02d}")
             new = b + suffix
             had = store.get("urlinfos", new)
+            if known is not None and len(f) == 1 and had is None:
+                continue  # one listing of a GR we hold, under a new department name: the same GR (module docstring)
             if (had is not None and had.get("suffix_of") != b) or new in plain:
                 raise KeyCollision(f"register: the suffixed key {new} (of {b}, {d}) is already a GR's: stopping")
             if new in chosen.values():
@@ -178,6 +234,7 @@ def run(run_dir: Path, infos_root: Path, depts: Depts) -> Counter:
     ts = now_utc()
     seen: set[tuple[str, str]] = set()
     counted: set[str] = set()
+    differences: list[tuple[str, str, str, str]] = []
     name_codes = load_name_codes(depts.config_dir)
     row_depts = departments(rows, depts, counts)
     for row, key, dept in zip(rows, assign_keys(rows, store, depts, row_depts, name_codes), row_depts):
@@ -195,16 +252,28 @@ def run(run_dir: Path, infos_root: Path, depts: Depts) -> Counter:
             candidates = depts.candidates(listed)
             counts[f"department not decided: {listed!r} ({' or '.join(candidates) or 'no department'})"] += 1
         url = store.get("urlinfos", key)
+        links = row_links(row, lang)
         if url is not None:
+            fresh = url.get("first_seen_run") == run_name  # made by this run, from its other language's row
             if key not in counted:  # a GR known before this run, counted once whatever its languages
                 counted.add(key)
                 counts["known"] += 1
-            changed = add_language(url, lang, row["title"], listed, row["source_url"])
-            if changed:
-                counts[f"{LANG_NAMES[lang]} title, department and link recorded or updated"] += 1
-            if dept and dept not in url.get("listed_in", []):
-                url.setdefault("listed_in", []).append(dept)
-                counts["known, now listed under another department"] += 1
+            if fresh:
+                changed = add_language(url, lang, row["title"], listed, links)
+            else:
+                changed, differs = keep_ours(url, lang, row["title"], listed, links)
+                if changed:
+                    counts[f"{LANG_NAMES[lang]} title, department or link recorded (we had none)"] += 1
+                for name, ours, site in differs:
+                    counts[f"known, the site's {name} differs (ours kept)"] += 1
+                    differences.append((key, name, ours, site))
+                if dept and dept not in url.get("listed_in", []):
+                    counts["known, the site lists it under another department (ours kept)"] += 1
+                    differences.append((key, "department_code", url.get("department_code", ""), dept))
+            code = row.get("unique_code") or ""
+            if not fresh and code and code != url.get("unique_code") and code != url.get("unique_code_site"):
+                url["unique_code_site"] = code
+                counts["known, the site shows another code for it (unique_code_site)"] += 1
                 changed = True
             site_date = row.get("gr_date") or ""
             if site_date and site_date != url.get("gr_date"):
@@ -224,7 +293,7 @@ def run(run_dir: Path, infos_root: Path, depts: Depts) -> Counter:
             continue
         dept = dept or UNKNOWN
         year = partition_year(row["gr_date"])
-        plain = plain_key(row, name_codes)
+        plain = plain_key(row, name_codes, store.rows["urlinfos"])
         url = {
             "record_key": key, "unique_code": row["unique_code"], "title": row["title"],
             "department_listed": listed, "department_code": dept, "listed_in": [dept],
@@ -236,7 +305,7 @@ def run(run_dir: Path, infos_root: Path, depts: Depts) -> Counter:
         if key != plain:
             url.update(suffix_of=plain, key_suffix=key[len(plain):])
             counts["new, a second GR under a code (suffixed key)"] += 1
-        add_language(url, lang, row["title"], listed, row["source_url"])
+        add_language(url, lang, row["title"], listed, links)
         store.put("urlinfos", url, dept, year)
         counts["new"] += 1
         counted.add(key)
@@ -245,5 +314,10 @@ def run(run_dir: Path, infos_root: Path, depts: Depts) -> Counter:
         counts["GRs seen in both languages"] = len(keys_by_lang["en"] & keys_by_lang["mr"])
         counts["GRs seen in English only"] = len(keys_by_lang["en"] - keys_by_lang["mr"])
         counts["GRs seen in Marathi only"] = len(keys_by_lang["mr"] - keys_by_lang["en"])
+    if differences:
+        with (run_dir / "differs.tsv").open("w", encoding="utf-8") as out:
+            out.write("record_key\tfield\tours\tsite\n")
+            for line in differences:
+                out.write("\t".join(" ".join(str(x).split()) for x in line) + "\n")
     counts["files written"] = store.save()
     return counts

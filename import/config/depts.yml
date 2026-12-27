@@ -24,7 +24,9 @@
 #   portal_from   the portal marks the department "(From 24-June-2026)", keeping its old code
 #   split_into    the department ended on 23 June 2026 and its work went to these departments (depts-new.yml)
 #   names_listed  every spelling of the department in the portal's listing table (its "Department Name" column);
-#                 a GR is filed by it (SPEC.md §5.2). Seen in mahgetGR's 48,448 rows, October 2020 to October 2026
+#                 a GR is filed by it (SPEC.md §5.2). Seen in mahgetGR's 48,448 rows, October 2020 to October 2026;
+#                 and the new site's 55 names in both languages (December 27, 2026: many without their notes;
+#                 "General Administration Department (after 23-June-2026)" is mahadmin's)
 #   split_off     the department continues under its code, and parts of it became these departments (depts-new.yml)
 #
 # Aligned with the portal's department list of December 1, 2026 (old/mahGR.html.en.txt, old/mahGR.html.mr.txt).
@@ -32,7 +34,7 @@
 
 mahadmin:
   name_en: General Administration Department
-  names_listed: ["General Administration Department", "General Administration Department (From 24-June-2026)", "General Administration Department (Since 24-June-2026)", "सामान्य प्रशासन विभाग (२४ जून २०२६ पासून)", "General Administration Department (Till 23-June-2026)", "सामान्य प्रशासन विभाग (२३ जून २०२६ पर्यंत)"]
+  names_listed: ["General Administration Department", "General Administration Department (From 24-June-2026)", "General Administration Department (Since 24-June-2026)", "सामान्य प्रशासन विभाग (२४ जून २०२६ पासून)", "General Administration Department (Till 23-June-2026)", "सामान्य प्रशासन विभाग (२३ जून २०२६ पर्यंत)", "General Administration Department (after 23-June-2026)", "सामान्य प्रशासन विभाग (२३ जून २०२६ नंतर)"]
   form_option: "07"
   portal_from: "2026-06-24"
   split_off: [mahipr2026, mahprotocol2026]
@@ -44,7 +46,7 @@ mahadmin:
 
 mahagri:
   name_en: Agriculture, Dairy Development, Animal Husbandry and Fisheries Department
-  names_listed: ["Agriculture, Dairy Development, Animal Husbandry and Fisheries Department", "कृषी,पशुसंवर्धन, दुग्धव्यवसाय विकास व मत्स्यव्यवसाय विभाग (२३ जून २०२६ पर्यंत)", "Agriculture, Dairy Development, Animal Husbandry and Fisheries Department (Till 23-June-2026)"]
+  names_listed: ["Agriculture, Dairy Development, Animal Husbandry and Fisheries Department", "कृषी,पशुसंवर्धन, दुग्धव्यवसाय विकास व मत्स्यव्यवसाय विभाग (२३ जून २०२६ पर्यंत)", "Agriculture, Dairy Development, Animal Husbandry and Fisheries Department (Till 23-June-2026)", "कृषी, दुग्धव्यवसाय विकास, पशुसंवर्धन व मत्स्यव्यवसाय विभाग (२३ जून २०२६ पर्यंत)"]
   form_option: "01"
   portal_until: "2026-06-23"
   split_into: [mahagri2026, mahahdf2026]
@@ -66,7 +68,7 @@ mahbah:
 
 mahcoop:
   name_en: Co-operation, Textiles and Marketing Department
-  names_listed: ["Co-operation, Textiles and Marketing Department", "सहकार, पणन व वस्त्रोद्योग विभाग (२३ जून २०२६ पर्यंत)", "Co-operation, Textiles and Marketing Department (Till 23-June-2026)"]
+  names_listed: ["Co-operation, Textiles and Marketing Department", "सहकार, पणन व वस्त्रोद्योग विभाग (२३ जून २०२६ पर्यंत)", "Co-operation, Textiles and Marketing Department (Till 23-June-2026)", "सहकार, वस्त्रोद्योग व पणन विभाग (२३ जून २०२६ पर्यंत)"]
   form_option: "02"
   portal_until: "2026-06-23"
   split_into: [mahcoop2026, mahmkt2026, mahtex2026]
@@ -100,7 +102,7 @@ mahedu:
 
 mahenv:
   name_en: Environment Department
-  names_listed: ["Environment Department", "पर्यावरण विभाग (२३ जून २०२६ पर्यंत)", "Environment Department (Till 23-June-2026)"]
+  names_listed: ["Environment Department", "पर्यावरण विभाग (२३ जून २०२६ पर्यंत)", "Environment Department (Till 23-June-2026)", "पर्यावरण विभाग"]
   form_option: "04"
   portal_until: "2026-06-23"
   masthead:
@@ -111,7 +113,7 @@ mahenv:
 
 mahfin:
   name_en: Finance Department
-  names_listed: ["Finance Department", "वित्त विभाग (२३ जून २०२६ पर्यंत)", "Finance Department (Till 23-June-2026)"]
+  names_listed: ["Finance Department", "वित्त विभाग (२३ जून २०२६ पर्यंत)", "Finance Department (Till 23-June-2026)", "वित्त विभाग"]
   form_option: "05"
   portal_until: "2026-06-23"
   masthead:
@@ -125,7 +127,7 @@ mahfin:
 
 mahfood:
   name_en: Food, Civil Supplies and Consumer Protection Department
-  names_listed: ["Food, Civil Supplies and Consumer Protection Department", "अन्न, नागरी पुरवठा व ग्राहक संरक्षण विभाग (२३ जून २०२६ पर्यंत)", "Food, Civil Supplies and Consumer Protection Department (Till 23-June-2026)"]
+  names_listed: ["Food, Civil Supplies and Consumer Protection Department", "अन्न, नागरी पुरवठा व ग्राहक संरक्षण विभाग (२३ जून २०२६ पर्यंत)", "Food, Civil Supplies and Consumer Protection Department (Till 23-June-2026)", "अन्न, नागरी पुरवठा व ग्राहक संरक्षण विभाग"]
   form_option: "06"
   portal_until: "2026-06-23"
   masthead:
@@ -136,7 +138,7 @@ mahfood:
 
 mahhea:
   name_en: Public Health Department
-  names_listed: ["Public Health Department", "सार्वजनिक आरोग्य विभाग (२३ जून २०२६ पर्यंत)", "Public Health Department (Till 23-June-2026)"]
+  names_listed: ["Public Health Department", "सार्वजनिक आरोग्य विभाग (२३ जून २०२६ पर्यंत)", "Public Health Department (Till 23-June-2026)", "सार्वजनिक आरोग्य विभाग"]
   form_option: "17"
   portal_until: "2026-06-23"
   masthead:
@@ -159,7 +161,7 @@ mahhome:
 
 mahhouse:
   name_en: Housing Department
-  names_listed: ["Housing Department", "गृहनिर्माण विभाग (२३ जून २०२६ पर्यंत)", "Housing Department (Till 23-June-2026)"]
+  names_listed: ["Housing Department", "गृहनिर्माण विभाग (२३ जून २०२६ पर्यंत)", "Housing Department (Till 23-June-2026)", "गृहनिर्माण विभाग"]
   form_option: "09"
   portal_until: "2026-06-23"
   masthead:
@@ -170,7 +172,7 @@ mahhouse:
 
 mahind:
   name_en: Industries, Energy and Labour Department
-  names_listed: ["Industries, Energy and Labour Department", "उद्योग, उर्जा व कामगार विभाग (२३ जून २०२६ पर्यंत)", "Industries, Energy and Labour Department (Till 23-June-2026)"]
+  names_listed: ["Industries, Energy and Labour Department", "उद्योग, उर्जा व कामगार विभाग (२३ जून २०२६ पर्यंत)", "Industries, Energy and Labour Department (Till 23-June-2026)", "उद्योग, ऊर्जा व कामगार विभाग (२३ जून २०२६ पर्यंत)"]
   form_option: "10"
   portal_until: "2026-06-23"
   split_into: [mahind2026, mahenergy2026, mahlabour2026]
@@ -182,7 +184,7 @@ mahind:
 
 mahit:
   name_en: Electronics, Information Technology and Artificial Intelligence Department
-  names_listed: ["Electronics, Information Technology and Artificial Intelligence Department", "Information Technology Department", "इलेक्ट्रॉनिक्स, माहिती तंत्रज्ञान व कृत्रिम बुद्धिमत्ता विभाग (२३ जून २०२६ पर्यंत)", "Electronics, Information Technology and Artificial Intelligence Department (Till 23-June-2026)"]
+  names_listed: ["Electronics, Information Technology and Artificial Intelligence Department", "Information Technology Department", "इलेक्ट्रॉनिक्स, माहिती तंत्रज्ञान व कृत्रिम बुद्धिमत्ता विभाग (२३ जून २०२६ पर्यंत)", "Electronics, Information Technology and Artificial Intelligence Department (Till 23-June-2026)", "इलेक्ट्रॉनिक्स, माहिती तंत्रज्ञान व कृत्रिम बुद्धिमत्ता विभाग"]
   form_option: "11"
   portal_until: "2026-06-23"
   masthead:
@@ -193,7 +195,7 @@ mahit:
 
 mahlaw:
   name_en: Law and Judiciary Department
-  names_listed: ["Law and Judiciary Department", "विधी व न्याय विभाग (२३ जून २०२६ पर्यंत)", "Law and Judiciary Department (Till 23-June-2026)"]
+  names_listed: ["Law and Judiciary Department", "विधी व न्याय विभाग (२३ जून २०२६ पर्यंत)", "Law and Judiciary Department (Till 23-June-2026)", "विधी व न्याय विभाग"]
   form_option: "12"
   portal_until: "2026-06-23"
   masthead:
@@ -204,7 +206,7 @@ mahlaw:
 
 mahmar:
   name_en: Marathi Language Department
-  names_listed: ["Marathi Language Department", "मराठी भाषा विभाग (२३ जून २०२६ पर्यंत)", "Marathi Language Department (Till 23-June-2026)"]
+  names_listed: ["Marathi Language Department", "मराठी भाषा विभाग (२३ जून २०२६ पर्यंत)", "Marathi Language Department (Till 23-June-2026)", "मराठी भाषा विभाग"]
   form_option: "33"
   portal_until: "2026-06-23"
   masthead:
@@ -227,7 +229,7 @@ mahmed:
 
 mahmin:
   name_en: Minorities Development Department
-  names_listed: ["Minorities Development Department", "अल्पसंख्याक विकास विभाग (२३ जून २०२६ पर्यंत)", "Minorities Development Department (Till 23-June-2026)"]
+  names_listed: ["Minorities Development Department", "अल्पसंख्याक विकास विभाग (२३ जून २०२६ पर्यंत)", "Minorities Development Department (Till 23-June-2026)", "अल्पसंख्याक विकास विभाग"]
   form_option: "14"
   portal_until: "2026-06-23"
   masthead:
@@ -238,7 +240,7 @@ mahmin:
 
 mahpar:
   name_en: Parliamentary Affairs Department
-  names_listed: ["Parliamentary Affairs Department", "संसदीय कार्य विभाग (२३ जून २०२६ पर्यंत)", "Parliamentary Affairs Department (Till 23-June-2026)"]
+  names_listed: ["Parliamentary Affairs Department", "संसदीय कार्य विभाग (२३ जून २०२६ पर्यंत)", "Parliamentary Affairs Department (Till 23-June-2026)", "संसदीय कार्य विभाग"]
   form_option: "15"
   portal_until: "2026-06-23"
   masthead:
@@ -249,7 +251,7 @@ mahpar:
 
 mahplan:
   name_en: Planning Department
-  names_listed: ["Planning Department", "नियोजन विभाग (२३ जून २०२६ पर्यंत)", "Planning Department (Till 23-June-2026)"]
+  names_listed: ["Planning Department", "नियोजन विभाग (२३ जून २०२६ पर्यंत)", "Planning Department (Till 23-June-2026)", "नियोजन विभाग"]
   form_option: "16"
   portal_until: "2026-06-23"
   masthead:
@@ -260,7 +262,7 @@ mahplan:
 
 mahpwd:
   name_en: Public Works Department
-  names_listed: ["Public Works Department", "सार्वजनिक बांधकाम विभाग (२३ जून २०२६ पर्यंत)", "Public Works Department (Till 23-June-2026)"]
+  names_listed: ["Public Works Department", "सार्वजनिक बांधकाम विभाग (२३ जून २०२६ पर्यंत)", "Public Works Department (Till 23-June-2026)", "सार्वजनिक बांधकाम विभाग"]
   form_option: "18"
   portal_until: "2026-06-23"
   masthead:
@@ -285,7 +287,7 @@ mahrev:
 
 mahrural:
   name_en: Rural Development Department
-  names_listed: ["Rural Development Department", "ग्राम विकास विभाग (२३ जून २०२६ पर्यंत)", "Rural Development Department (Till 23-June-2026)"]
+  names_listed: ["Rural Development Department", "ग्राम विकास विभाग (२३ जून २०२६ पर्यंत)", "Rural Development Department (Till 23-June-2026)", "ग्राम विकास विभाग"]
   form_option: "20"
   portal_until: "2026-06-23"
   masthead:
@@ -307,7 +309,7 @@ mahsanit:
 
 mahskill:
   name_en: Skill Development and Entrepreneurship Department
-  names_listed: ["Skill Development and Entrepreneurship Department", "कौशल्य विकास व उदयोजकता विभाग (२३ जून २०२६ पर्यंत)", "Skill Development and Entrepreneurship Department (Till 23-June-2026)"]
+  names_listed: ["Skill Development and Entrepreneurship Department", "कौशल्य विकास व उदयोजकता विभाग (२३ जून २०२६ पर्यंत)", "Skill Development and Entrepreneurship Department (Till 23-June-2026)", "कौशल्य विकास व उद्योजकता विभाग"]
   form_option: "03"
   portal_until: "2026-06-23"
   masthead:
@@ -318,7 +320,7 @@ mahskill:
 
 mahsoc:
   name_en: Social Justice and Special Assistance Department
-  names_listed: ["Social Justice and Special Assistance Department", "सामाजिक न्याय व विशेष सहाय्य विभाग (२३ जून २०२६ पर्यंत)", "Social Justice and Special Assistance Department (Till 23-June-2026)"]
+  names_listed: ["Social Justice and Special Assistance Department", "सामाजिक न्याय व विशेष सहाय्य विभाग (२३ जून २०२६ पर्यंत)", "Social Justice and Special Assistance Department (Till 23-June-2026)", "सामाजिक न्याय व विशेष सहाय्य विभाग"]
   form_option: "22"
   portal_until: "2026-06-23"
   masthead:
@@ -340,7 +342,7 @@ mahsoil:
 
 mahtech:
   name_en: Higher and Technical Education Department
-  names_listed: ["Higher and Technical Education Department", "उच्च व तंत्र शिक्षण विभाग (२३ जून २०२६ पर्यंत)", "Higher and Technical Education Department (Till 23-June-2026)"]
+  names_listed: ["Higher and Technical Education Department", "उच्च व तंत्र शिक्षण विभाग (२३ जून २०२६ पर्यंत)", "Higher and Technical Education Department (Till 23-June-2026)", "उच्च व तंत्र शिक्षण विभाग"]
   form_option: "08"
   portal_until: "2026-06-23"
   masthead:
@@ -363,7 +365,7 @@ mahtour:
 
 mahtrib:
   name_en: Tribal Development Department
-  names_listed: ["Tribal Development Department", "आदिवासी विकास विभाग (२३ जून २०२६ पर्यंत)", "Tribal Development Department (Till 23-June-2026)"]
+  names_listed: ["Tribal Development Department", "आदिवासी विकास विभाग (२३ जून २०२६ पर्यंत)", "Tribal Development Department (Till 23-June-2026)", "आदिवासी विकास विभाग"]
   form_option: "24"
   portal_until: "2026-06-23"
   masthead:
@@ -374,7 +376,7 @@ mahtrib:
 
 mahurb:
   name_en: Urban Development Department
-  names_listed: ["Urban Development Department", "नगर विकास विभाग (२३ जून २०२६ पर्यंत)", "Urban Development Department (Till 23-June-2026)"]
+  names_listed: ["Urban Development Department", "नगर विकास विभाग (२३ जून २०२६ पर्यंत)", "Urban Development Department (Till 23-June-2026)", "नगर विकास विभाग"]
   form_option: "25"
   portal_until: "2026-06-23"
   masthead:
@@ -385,7 +387,7 @@ mahurb:
 
 mahwater:
   name_en: Water Resources Department
-  names_listed: ["Water Resources Department", "जलसंपदा विभाग (२३ जून २०२६ पर्यंत)", "Water Resources Department (Till 23-June-2026)"]
+  names_listed: ["Water Resources Department", "जलसंपदा विभाग (२३ जून २०२६ पर्यंत)", "Water Resources Department (Till 23-June-2026)", "जलसंपदा विभाग"]
   form_option: "27"
   portal_until: "2026-06-23"
   masthead:
@@ -396,7 +398,7 @@ mahwater:
 
 mahwom:
   name_en: Women and Child Development Department
-  names_listed: ["Women and Child Development Department", "महिला व बाल विकास विभाग (२३ जून २०२६ पर्यंत)", "Women and Child Development Department (Till 23-June-2026)"]
+  names_listed: ["Women and Child Development Department", "महिला व बाल विकास विभाग (२३ जून २०२६ पर्यंत)", "Women and Child Development Department (Till 23-June-2026)", "महिला व बाल विकास विभाग"]
   form_option: "30"
   portal_until: "2026-06-23"
   masthead:

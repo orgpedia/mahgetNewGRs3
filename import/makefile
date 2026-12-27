@@ -3,7 +3,7 @@
 # Beside it: help, test, check, status, daily, weekly, daily_archive, weekly_archive, hf_squash, ci_commit,
 # backfill WHAT=, archive_metadata. The jobs (.github/workflows/mahgrs.yml) run daily or weekly, then
 # daily_archive or weekly_archive. The rest are this repository's own (SPEC.md §4): the stages, the one-time
-# imports, the Part 1 and 2 crawls, hfscan.
+# imports, the full crawl (crawl_both), hfscan.
 
 # Where the old records are (SPEC.md §9)
 OLD_NEWGRS ?= ../mahgetNewGRs
@@ -31,14 +31,15 @@ ARCHIVE_ZIPS := 60
 .PHONY: help install test import pull_hf hfinfo crawl register download pdfinfo publish push_hf hf_zip check_lfs \
         push_wayback push_archive archive_metadata backfill check status daily weekly \
         daily_archive weekly_archive hf_squash ci_commit \
-        old_infos old_mahgetgr old_mah2024 stage0 stage2 install_browser crawl_both crawl_dates recon snapshot snapshot_compare marathi_names \
+        old_infos old_mahgetgr old_mah2024 stage0 stage2 crawl_both snapshot snapshot_compare marathi_names \
         refile_by_code refile_unknown copy_hdd hfscan scan_titles to_import_1_2
 
 help:
 	@echo 'The story (import.md §I6):'
 	@echo '  make install          uv sync'
 	@echo '  make import           pull_hf: the files lists from HuggingFace (no zips), then hfinfo'
-	@echo '  make crawl            the listing from page 1 back to SINCE (STOP_KNOWN=, MAX_PAGES=, HEADED=1), then register'
+	@echo '  make crawl            the listing from page 1 back to SINCE (STOP_KNOWN=, MAX_PAGES=), then register; fails if'
+	@echo '                        the crawl stopped on an error (register still takes its pages)'
 	@echo '  make download         the missing PDFs from the GR site, from SINCE, newest first, each checked as it comes;'
 	@echo '                        then pdfinfo (MAX=, BUDGET=, MAX_ATTEMPTS=)'
 	@echo '  make publish          push_hf, push_wayback, push_archive; one failing does not stop the rest'
@@ -59,9 +60,8 @@ help:
 	@echo '                        archive_metadata'
 	@echo '  make hf_squash        the dataset'"'"'s history squashed into one commit; cannot be undone (DRY_RUN=1)'
 	@echo '  make ci_commit KINDS="urlinfos ..."   the jobs: those infos committed and pushed (MSG=)'
-	@echo 'Its own (SPEC.md §4): stage0, stage2, old_infos, old_mahgetgr, old_mah2024, crawl_both, crawl_dates, recon,'
-	@echo '  marathi_names, refile_by_code, refile_unknown, hfscan, copy_hdd, scan_titles, install_browser,'
-	@echo '  to_import_1_2 (once)'
+	@echo 'Its own (SPEC.md §4): stage0, stage2, old_infos, old_mahgetgr, old_mah2024, crawl_both, marathi_names,'
+	@echo '  refile_by_code, refile_unknown, hfscan, copy_hdd, scan_titles, to_import_1_2 (once)'
 
 
 install:
@@ -95,34 +95,24 @@ pull_hf:
 hfinfo:
 	$(RUN) hfinfo --lfs $(LFS)
 
-# DEPS=1 also installs the system libraries Chromium needs (the jobs, on a fresh Ubuntu runner)
-install_browser:
-	uv run playwright install $(if $(DEPS),--with-deps,) chromium
-
+# The crawl failing (an error, no table on page 1: it exits with 1) fails the target, after register has taken the
+# pages it read.
 crawl:
-	$(RUN) crawl $(if $(RESUME),--resume $(RESUME),--since $(SINCE)) $(if $(LANGS),--langs $(LANGS),) $(if $(START_PAGE),--start-page $(START_PAGE),) $(if $(BUDGET),--budget $(BUDGET),) $(if $(STOP_KNOWN),--stop-known $(STOP_KNOWN),) $(if $(MAX_PAGES),--max-pages $(MAX_PAGES),) $(if $(HEADED),--headed,) $(if $(JOB),--job $(JOB),)
-	$(RUN) register
+	@rc=0; $(RUN) crawl $(if $(RESUME),--resume $(RESUME),--since $(SINCE)) $(if $(LANGS),--langs $(LANGS),) $(if $(START_PAGE),--start-page $(START_PAGE),) $(if $(BUDGET),--budget $(BUDGET),) $(if $(STOP_KNOWN),--stop-known $(STOP_KNOWN),) $(if $(MAX_PAGES),--max-pages $(MAX_PAGES),) $(if $(JOB),--job $(JOB),) || rc=$$?; \
+	  $(RUN) register && exit $$rc
 
 register:
 	$(RUN) register $(if $(RUN_DIR),--run $(RUN_DIR),)
 
-# Part 1: the listing in English and Marathi, December 7, 2023 (its first page) to today; about 5,500 page pairs.
-# Stop it any time: make crawl_both RESUME=import/crawl/<run> goes on; make register after each session.
+# The whole listing in English and Marathi, page 1 to the last (1874): since December 24, 2026 the site lists every
+# GR in one listing, about 18,100 page pairs, some 10 to 13 hours at the 1-second pause. Stop it any time
+# (BUDGET= seconds, MAX_PAGES=): make crawl_both RESUME=import/crawl/<run> goes on; make register after each session.
 crawl_both:
-	$(RUN) crawl $(if $(RESUME),--resume $(RESUME),--since 2023-12-01 --langs en,mr --job both) $(if $(BUDGET),--budget $(BUDGET),) $(if $(START_PAGE),--start-page $(START_PAGE),) $(if $(HEADED),--headed,)
+	$(RUN) crawl $(if $(RESUME),--resume $(RESUME),--since 1800-01-01 --langs en,mr --job both) $(if $(BUDGET),--budget $(BUDGET),) $(if $(MAX_PAGES),--max-pages $(MAX_PAGES),) $(if $(START_PAGE),--start-page $(START_PAGE),)
 
-# Part 2: by GR date, April 11, 1908 to December 7, 2023 (the listing's last day), both languages, no captcha
-# (dates, Next, Previous). FROM= TO= for another window; RESUME= goes on.
-crawl_dates:
-	$(RUN) crawl $(if $(RESUME),--resume $(RESUME),--from-date $(or $(FROM),1908-04-11) --to-date $(or $(TO),2023-12-07) --langs en,mr --job dates) $(if $(BUDGET),--budget $(BUDGET),) $(if $(MAX_PAGES),--max-pages $(MAX_PAGES),) $(if $(START_PAGE),--start-page $(START_PAGE),) $(if $(HEADED),--headed,)
-
-# Part 2 recon: a visible browser; do one search by hand in each language, page, jump; every page is saved.
-recon:
-	$(RUN) recon
-
-# Every six months, after a full crawl (crawl_both, then crawl_dates): what the site listed, one write-once file
-# (RUNS="import/crawl/<listing run> import/crawl/<dates run>"), then compared with the infos (SNAPSHOT=…, the newest
-# by default): a report in import/logs/, nothing changed.
+# Every six months, after a full crawl (crawl_both): what the site listed, one write-once file
+# (RUNS="import/crawl/<run> ..."), then compared with the infos (SNAPSHOT=…, the newest by default): a report in
+# import/logs/, nothing changed.
 snapshot:
 	$(RUN) snapshot $(RUNS)
 
@@ -263,7 +253,7 @@ ci_commit:
 
 backfill:
 ifeq ($(WHAT),crawl)
-	$(MAKE) --no-print-directory crawl_dates
+	$(MAKE) --no-print-directory crawl_both
 else ifeq ($(WHAT),download)
 	$(RUN) backfill $(if $(MAX),--max $(MAX),) $(if $(BUDGET),--budget $(BUDGET),) $(if $(MAX_ATTEMPTS),--max-attempts $(MAX_ATTEMPTS),) $(if $(DRY_RUN),--dry-run,)
 else ifeq ($(WHAT),wayback)

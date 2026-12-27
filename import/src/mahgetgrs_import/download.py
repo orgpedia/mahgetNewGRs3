@@ -4,8 +4,10 @@ A GR is fetched when it is not on HuggingFace, has no PDF here, has had fewer tr
 (``config/settings.yml``; ``--max-attempts`` for one run) and was not tried today. Newest first. One whose last answer
 was a 404 stops sooner, at ``download_404_attempts`` tries: the site has no such file.
 
-A try: a random pause (``pause_seconds``); the URL as listed, then the plain ``<code>.pdf`` on a 404; if that
-fails, one second go after ``second_go_pause_seconds``. Every try counts, whatever its outcome, and the GR waits
+A try: a random pause (``pause_seconds``) before each request; the URL as listed, then, on a 404 or a page that is
+not a file (an old link the new site sends to its listing), the new site's ``/gr/<record_key>/mr`` and
+``/gr/<record_key>/en`` (December 27, 2026: the old ``/Site/Upload/…/English/<code>.pdf`` links lead to ``/en``, which
+GRs since December 24 lack); if that fails, one second go after ``second_go_pause_seconds``. Every try counts, whatever its outcome, and the GR waits
 for the next day. **Each file is checked as it comes** (``lib/filecheck.py``, import.md 1.2 §I4a, §I7 rule 4): its
 type from its first bytes, then opened by type: ``valid``, ``empty`` or ``corrupt``, recorded as ``pdf_check`` with
 its size and SHA-1. Only a valid file is kept, as ``<record_key>.pdf`` (``.<ext>`` with ``format`` for one that is
@@ -16,7 +18,6 @@ nothing. Infos saved every 50 GRs; the run stops when the site fails ``circuit_b
 from __future__ import annotations
 
 import random
-import re
 import time
 import urllib.error
 import urllib.request
@@ -31,20 +32,23 @@ from mahgetgrs_import.lib.settings import Settings
 
 USER_AGENT = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
               "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
-SITE = "https://gr.maharashtra.gov.in/Site/Upload/Government%20Resolutions/English/"
+SITE = "https://gr.maharashtra.gov.in/gr/"
 SAVE_EVERY = 50
-TRAILING_DOTS_RE = re.compile(r"(?:\.|%E2%80%A6|…)+\.pdf$", re.IGNORECASE)
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
 def candidate_urls(source_url: str, key: str) -> list[str]:
+    """The URL as listed, then the new site's links for the GR: Marathi (every GR has it), English."""
     urls = [source_url] if source_url else []
-    plain = TRAILING_DOTS_RE.sub(".pdf", source_url) if source_url else ""
-    if not plain or key not in plain:
-        plain = f"{SITE}{key}.pdf"
-    if plain not in urls:
-        urls.append(plain)
+    for url in (f"{SITE}{key}/mr", f"{SITE}{key}/en"):
+        if url not in urls:
+            urls.append(url)
     return urls
+
+
+def is_page(content: bytes | None) -> bool:
+    """An HTML page where a file was asked for: the new site sends an old link it cannot match to its listing."""
+    return bool(content) and content.lstrip()[:1] == b"<"
 
 
 def next_day_utc(now: datetime | None = None) -> str:
@@ -75,6 +79,8 @@ def _one_go(source_url: str, key: str, settings: Settings) -> tuple[int | None, 
     for url in candidate_urls(source_url, key):
         status, content, error = _fetch(url, settings)
         fetched = url
+        if status == 200 and is_page(content):
+            status, content, error = 404, None, "a page, not a file"
         if status != 404:
             break
     return status, content, error, fetched

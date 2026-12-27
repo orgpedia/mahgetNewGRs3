@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from mahgetgrs_import.crawl import Stopper
 from mahgetgrs_import.parse import Page, Row
 
@@ -35,11 +37,46 @@ def test_progress_eta_leaves_out_pages_before_a_resume():
     assert "ETA" not in p.line(500, {}) and "ETA" in p.line(510, {})
 
 
-def test_page_numbers_in_either_script():
-    from mahgetgrs_import.crawl import as_number
-    assert as_number("५४८९") == 5489 and as_number(" 12 ") == 12 and as_number("१") == 1 and as_number("") == 0
+def test_a_longer_code_is_the_gr_we_hold():
+    from mahgetgrs_import.crawl import row_key
+    ours = {"20110520105852001", "202612101742331124"}
+    row = lambda code: Row("", "Finance Department", "t", code, "2011-03-01", "", "", f"https://x/gr/{code}/mr")  # noqa: E731
+    assert row_key(row("2011052010585200119438"), ours) == "20110520105852001"
+    assert row_key(row("202612101742331124"), ours) == "202612101742331124"
+    assert row_key(row("202612242250046946"), ours) == "202612242250046946"  # 18 digits: never by its first digits
+    assert row_key(row("2011052010585200119438"), set()) == "2011052010585200119438"
 
 
-def test_dates_as_the_site_takes_them():
-    from mahgetgrs_import.crawl import _dmy
-    assert _dmy("1908-04-11") == "11/04/1908" and _dmy("2023-12-07") == "07/12/2023"
+def test_a_failed_crawl_fails():
+    from mahgetgrs_import.crawl import failed
+    assert failed("error: RuntimeError: page 3 came in 'mr', not en") and failed("no_table_on_first_page")
+    assert not any(failed(r) for r in ("older_than_window", "known_pages", "last_page", "budget", "max_pages", None))
+
+
+def test_a_crawl_on_saved_pages(tmp_path, monkeypatch):
+    """The crawl, its Listing replaced by the saved pages: pages and rows written, both languages, the stop rules."""
+    import json
+
+    from mahgetgrs_import import crawl
+    from mahgetgrs_import.lib.settings import Settings
+    from mahgetgrs_import.parse import parse_page
+
+    fixtures = Path(__file__).parent / "fixtures"
+
+    class Saved:
+        def __init__(self, lang, settings):
+            self.lang = lang
+
+        def page(self, number):
+            html = (fixtures / f"gr-page-1-{self.lang}.html").read_text(encoding="utf-8")
+            parsed = parse_page(html, f"https://gr.maharashtra.gov.in/gr?page={number}", number)
+            return html, parsed
+
+    monkeypatch.setattr(crawl, "Listing", Saved)
+    out, record = crawl.crawl(tmp_path / "crawl", tmp_path / "infos", Settings(), since="2026-12-25",
+                              langs=("en", "mr"), job="test")
+    assert record["stop_reason"] == "older_than_window" and record["pages"] == 1 and record["rows"] == 20
+    assert (out / "page-00001-en.html").exists() and (out / "page-00001-mr.html").exists()
+    rows = [json.loads(line) for line in (out / "rows.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert {r["lang"] for r in rows} == {"en", "mr"} and all(r["pdf_mr"] and r["fetched_at_utc"] for r in rows)
+    assert record["total_records"] == 181218 and record["total_pages"] == 18122 and len(record["dropdown"]["mr"]) == 55

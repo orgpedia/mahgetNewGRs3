@@ -54,7 +54,9 @@ mahmkt2026:
   # "वस्त्रोद्योग विभाग" (Textiles) in Marathi. The Marathi labels are right, and a code ends in its department's portal
   # option (36 Textiles, 56 Marketing). So the English names are listed under both departments, ambiguous on purpose:
   # register files such a GR by the code's last two digits, right whether or not the site fixes its labels.
-  names_listed: ["पणन विभाग (२४ जून २०२६ पासून)", "Marketing Department", "Marketing Department (Since 24-June-2026)", "Marketing Department (From 24-June-2026)", "Textiles Department", "Textiles Department (Since 24-June-2026)", "Textiles Department (From 24-June-2026)"]
+  # The new site (December 27, 2026) labels a Textiles GR (…36) "पणन विभाग" (Marketing) in Marathi too: the Marathi
+  # names are now on both departments as well, and the code's digits decide in either language.
+  names_listed: ["पणन विभाग (२४ जून २०२६ पासून)", "Marketing Department", "Marketing Department (Since 24-June-2026)", "Marketing Department (From 24-June-2026)", "Textiles Department", "Textiles Department (Since 24-June-2026)", "Textiles Department (From 24-June-2026)", "वस्त्रोद्योग विभाग (२४ जून २०२६ पासून)"]
   form_option: "56"
   portal_from: "2026-06-24"
   split_from: mahcoop
@@ -65,7 +67,7 @@ mahmkt2026:
 
 mahtex2026:
   name_en: Textiles Department
-  names_listed: ["वस्त्रोद्योग विभाग (२४ जून २०२६ पासून)", "Marketing Department", "Marketing Department (Since 24-June-2026)", "Marketing Department (From 24-June-2026)", "Textiles Department", "Textiles Department (Since 24-June-2026)", "Textiles Department (From 24-June-2026)"]  # see mahmkt2026
+  names_listed: ["वस्त्रोद्योग विभाग (२४ जून २०२६ पासून)", "Marketing Department", "Marketing Department (Since 24-June-2026)", "Marketing Department (From 24-June-2026)", "Textiles Department", "Textiles Department (Since 24-June-2026)", "Textiles Department (From 24-June-2026)", "पणन विभाग (२४ जून २०२६ पासून)"]  # see mahmkt2026
   form_option: "36"
   portal_from: "2026-06-24"
   split_from: mahcoop
@@ -124,7 +126,7 @@ mahmed2026:
 
 mahfda2026:
   name_en: Food and Drug Administration Department
-  names_listed: ["Food and Drug Administration Department", "अन्न व औषध प्रशासन (२४ जून २०२६ पासून)", "Food and Drug Administration Department (From 24-June-2026)"]
+  names_listed: ["Food and Drug Administration Department", "अन्न व औषध प्रशासन (२४ जून २०२६ पासून)", "Food and Drug Administration Department (From 24-June-2026)", "अन्न व औषध प्रशासन विभाग (२४ जून २०२६ पासून)"]
   form_option: "55"
   portal_from: "2026-06-24"
   split_from: mahmed
@@ -137,7 +139,7 @@ mahfda2026:
 
 mahrev2026:
   name_en: Revenue Department
-  names_listed: ["Revenue Department", "महसूल विभाग(भूसंपादन सह)विभाग (२४ जून २०२६ पासून)", "Revenue Department (From 24-June-2026)"]
+  names_listed: ["Revenue Department", "महसूल विभाग(भूसंपादन सह)विभाग (२४ जून २०२६ पासून)", "Revenue Department (From 24-June-2026)", "महसूल विभाग (२४ जून २०२६ पासून)"]
   form_option: "48"
   portal_from: "2026-06-24"
   split_from: mahrev
@@ -231,7 +233,7 @@ mahipr2026:
 
 mahprotocol2026:
   name_en: Protocol Department
-  names_listed: ["Protocol Department", "राजशिष्टाचार विभाग (२४ जून २०२६ पासून)", "Protocol Department (From 24-June-2026)"]
+  names_listed: ["Protocol Department", "राजशिष्टाचार विभाग (२४ जून २०२६ पासून)", "Protocol Department (From 24-June-2026)", "शिष्टाचार विभाग (२४ जून २०२६ पासून)"]
   form_option: "37"
   portal_from: "2026-06-24"
   split_from: mahadmin  # by its name: Protocol was a part of General Administration

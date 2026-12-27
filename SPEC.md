@@ -1,7 +1,20 @@
 # mahgetNewGRs3: the Maharashtra GR crawler
 
-**Version:** 0.32 (December 23, 2026). Every program built; the jobs (§8) run, started by hand since December 17
+**Version:** 0.33 (December 27, 2026). Every program built; the jobs (§8) run, started by hand since December 17
 (§8.1); the stages in §10.
+0.33: **the new GR site.** About December 24, 2026 the portal became https://gr.maharashtra.gov.in/gr (the old listing
+URL sends there): a plain page of 10 GRs, paged by `/gr?page=N`, every GR in one listing back to 1874 (181,218 on
+December 27), the language a cookie, the PDF at `/gr/<code>/mr` and, for most GRs before December 24, `/gr/<code>/en`
+(the same file). The Playwright crawl failed on it (December 25: 0 rows, the job green). `crawl` is now plain HTTP, one
+session a language, no browser (§5.1); it exits with 1 when it stops on an error, so the job shows it (§7.3); the
+date windows (`crawl_dates`), `recon` and `install_browser` are gone, and `crawl_both` reads the whole listing.
+**Ours kept:** for a GR we hold, `register` keeps our titles, department names, links and department, takes only what
+we lack, and writes where the site differs to the run's `differs.tsv` (the new site has some titles broken and many
+department names changed, §5.2); a longer code the new site shows for an older GR is that GR, never a new one
+(`known_key`, `unique_code_site`, §5.2). The new site's 55 department names in both languages in the depts files (none
+left undecided); Marketing and Textiles by the code's digits in Marathi too. `download` tries the new site's links
+(§5.3). Found December 27 and not ours to mend: GRs of December 11 to 23 are not on the new site (we hold them all),
+and the PDFs of about 23,700 older GRs (codes not 18 plain digits) answer 404 at their old links and their new ones.
 0.32: the schedule off since December 17: its lines commented out in the workflow, every run started by hand (§8.1).
 The jobs' crawl in English and Marathi (`CRAWL_LANGS=en,mr`, §5.1): from December 11 they read English only, so
 the 650 GRs they found had no Marathi title.
@@ -251,7 +264,7 @@ mahgetNewGRs3/
 
 | Here | From `mahgetNewGRs/import/src/` |
 |---|---|
-| `crawl.py`, `parse.py` | `mahgetGR/import/src/fetch_date_site.py` (Playwright through `traverser`: the listing, Next, the table) |
+| `crawl.py`, `parse.py` | `mahgetGR/import/src/fetch_date_site.py` (Playwright through `traverser`: the listing, Next, the table); plain HTTP since 0.33 (§5.1) |
 | `register.py` | `gr_site_job.py` (unique code from the URL, dates, the known-page stop) |
 | `download.py` | `download_pdf_job.py` |
 | `pdfinfo.py` | `pdf_info_job.py` |
@@ -274,9 +287,9 @@ crawl), `MAX=<n>` (records), `STOP_BY=<HH:MM>` (UTC), `BUDGET=<minutes>`, `SCOPE
 | `make install` | `uv sync` |
 | `make test` | the tests |
 | `make import` | `hf download Orgpedia/mahGRs --repo-type dataset --local-dir LFS/mahGRs --include "pdfs/*/*_files.txt" "infos/*"`; the infos copied into `import/infos/`; `hfinfo` |
-| `make install_browser` | Chromium for Playwright, once on a machine |
 | `make stage2` | §10 stage 2: `crawl --since 2026-10-01`, `register`, `download`, `pdfinfo` |
-| `make crawl DAYS=7` | the listing from page 1 until the stop rules (§5.1); pages and rows in `import/crawl/<run_id>/` |
+| `make crawl DAYS=7` | the listing from page 1 until the stop rules (§5.1); pages and rows in `import/crawl/<run_id>/`; then `register`; fails if the crawl stopped on an error |
+| `make crawl_both` | the whole listing in both languages, page 1 to the last (about 18,100 page pairs, 10 to 13 hours); `RESUME=`, `BUDGET=`, `MAX_PAGES=` |
 | `make register` | the last crawl's rows into urlinfos (urlinfos only: no line in another kind means `not_attempted`) |
 | `make download` | the missing PDFs from the GR site, a try a GR a day (§5.3); downloadinfos |
 | `make pdfinfo` | pdfinfos of the PDFs downloaded and not yet read; the check before `push` (§5.3) |
@@ -309,27 +322,32 @@ own paths on both sides. No Python program talks to HuggingFace; `hf_zip.py` and
 
 ### 5.1 `crawl`: the listing, all departments together
 
-The portal's GR listing is read **without filtering by department** (filtering is unreliable), **without the
-search form** (it has a captcha) and **without the date fields** (they give the wrong year, §2.1): the default
-listing, page 1, then **Next >**, page after page, in a headless Chromium driven by Playwright through
-`traverser`, as `mahgetGR` did (§3.3). 10 rows a page, newest first; **a pause before each click on Next**
-(`pause_seconds`, §7.5: random between two numbers; exactly 1 second since December 5), then a wait for the table to
-change (its first `Unique Code` differs from the page before). The site is never pressed. The rows carry their
-department; the department is read from the row, not asked for.
+**The new site** (0.33, December 27, 2026): https://gr.maharashtra.gov.in/gr, a server-built page of 10 GRs, the
+newest GR date first, every GR in one listing back to 1874 (181,218 GRs, 18,122 pages on December 27), paged by
+`/gr?page=N`. It is read **with plain HTTP requests** (`requests`, no browser), **without filtering by department**
+and **without the search fields** (department, dates, code and words all ask for a captcha, and are never used): page
+1, then page 2, page after page. **A pause before each request** (`pause_seconds`, §7.5: exactly 1 second), a
+timeout (`timeout_seconds`), and a request that fails tried again after `second_go_pause_seconds`, three tries in all.
+The site is never pressed. The rows carry their department; the department is read from the row, not asked for.
+
+**The language is a cookie,** set by `/lang?l=en` or `/lang?l=mr`: one session a language. Each page is checked: in
+its language (`<html lang>`; the language set once more if not), the page number the site says it is, and a table on
+it. The status line gives the total and the page count ("Total items: 1,81,218 · Page 1 of 18122"); Next is the link
+with `rel="next"`; the department list is the form's `dept` select (55 departments, new option values: not ours,
+which stay `form_option`). The PDF's links are on the row: `/gr/<code>/mr` always, `/gr/<code>/en` for most GRs before
+December 24, 2026 (the same file); both listings give both.
 
 **Both languages, in the jobs too** (0.32): the daily and weekly crawls read the listing in English and Marathi
-(`--langs en,mr`, the makefile's `CRAWL_LANGS`), one browser context a language, page N in English then in Marathi,
-so `register` gives every GR its `title_mr`, `department_listed_mr` and `source_url_mr` beside the English ones
-(§5.2), and the Marathi department wins where the two disagree. The English pages decide when to stop. Each page is
-read twice. From December 11 to 22 the jobs read English only (the default, `--langs en`): the 650 GRs they found
-have no Marathi fields until a crawl in both languages lists them again (the weekly job's 21 days cover them).
-`CRAWL_LANGS=en` makes one run English only.
+(`--langs en,mr`, the makefile's `CRAWL_LANGS`), page N in English then in Marathi, so `register` gives every GR its
+`title_mr` and `department_listed_mr` beside the English ones (§5.2), and the Marathi department wins where the two
+disagree. The English pages decide when to stop. Each page is read twice. From December 11 to 22 the jobs read English
+only: the 650 GRs they found have no Marathi fields until a crawl in both languages lists them again (December 27:
+they are not on the new site). `CRAWL_LANGS=en` makes one run English only.
 
-**The dropdown by its code, never by its text.** The portal's department dropdown has the same name on more than one
-code. Wherever this repository uses the dropdown (a crawl of one department, a check of a department's count, a row
-whose department is read through it), the option is chosen by its `value` (`"46"`, `"01"`), never by its text; the
-depts files are keyed by `form_option`, and a name is only a label. The parser reads the option values with their
-texts from each page saved and reports a code that is not in the depts files, and a name now on two codes.
+**Before 0.33** the old site (`/1145/Government-Resolutions`, ASP.NET) was read in a headless Chromium (Playwright,
+clicking Next), its listing only back to December 7, 2023, and older GRs by GR-date windows typed on page 1
+(`crawl_dates`). Its department dropdown had one name on more than one code: the depts files are keyed by its option
+values (`form_option`), kept as they were, since keys and the Marketing/Textiles rule depend on them (§5.2).
 
 It stops at the first of:
 
@@ -338,12 +356,14 @@ It stops at the first of:
    hfinfo `success`, or a downloadinfo `success` with its PDF here (stages 1 to 3 keep the PDFs here). The daily job
    uses it; the weekly job and stage 1 do not.
 3. **The last page** (no Next).
-4. **The time budget,** or the **circuit breaker** (§7.2): the run is marked `incomplete` in `run.json`, its pages kept;
-   `register` takes what was read.
+4. **`MAX_PAGES`, or the time budget** (`BUDGET`): `RESUME=import/crawl/<run>` goes on from the last page finished.
+5. **A failure:** a page that did not come after three tries, or not in its language (`error: …` in `run.json`), or no
+   table on the first page. Its pages are kept and `register` takes them; `crawl` exits with 1, so `make crawl`, and
+   the job, fail (§7.3).
 
-Every page is saved as fetched (`page-NNNN.html`) before it is parsed. A page that fails is fetched again (§7.2); the
-listing has no page numbers to jump to, so a stopped crawl starts again from page 1, cheap because the stop rules
-come quickly over known pages. One request at a time, a pause between them (`settings.yml`).
+Every page is saved as fetched (`page-NNNNN-<lang>.html`) before it is parsed, with `run.json` (the stop reason, the
+total, the department lists in both languages) and `state.json` (the last page finished, for `RESUME=`). One request
+at a time, a pause before each (`settings.yml`).
 
 ### 5.2 `parse` and `register`
 
@@ -372,8 +392,10 @@ Their PDFs are in their zips on HuggingFace under the old names (`rkvy.pdf`): `h
 `<record_key>.pdf` in corrected zips (five: mahagri, mahfin, mahhea, mahplan of 2012-11, mahplan of 2012-05), uploaded
 in 3b (§10).
 
-`parse` reads each saved page into `rows.jsonl`: `unique_code` (the 16 to 22 digits in the PDF's URL, as now),
-`title`, `department_listed` (the name as the row shows it), `gr_date`, `source_url`, `page`, `position`.
+`parse` reads each saved page into `rows.jsonl`: `sn` (the listing's own number), `department_listed` (the name as
+the row shows it), `title`, `unique_code` (as the site writes it), `gr_date` (and `gr_date_listed`), `size_kb`,
+`pdf_mr`, `pdf_en` (the PDF's links, §5.1), `source_url` (the Marathi link, else the English one), `page`,
+`position`; the crawl adds `lang` and `fetched_at_utc`.
 
 `register`, for each row:
 
@@ -382,7 +404,9 @@ in 3b (§10).
 | a new code | urlinfo written (no line in another kind: `not_attempted`); `download` takes it |
 | known, its download not `success` | `last_seen_utc`; `download` takes it |
 | known, downloaded (its PDF here) or pushed | `last_seen_utc` only |
-| known under another department (listed again after the split) | kept in its first department; the new code added to `listed_in` |
+| known, the site's title, department name or department not ours | **ours kept** (0.33); counted, and written to the run's `differs.tsv` (record_key, field, ours, the site's) |
+| known, a field we lack (a GR found in English only, its Marathi) | taken from the row |
+| known, under another code (the new site's longer code, or its dots dropped) | the GR we hold; `unique_code_site` |
 | a department name not in the depts files | filed under `unknown`; reported; `make check` fails until it is added |
 | the same code twice in a run | one record; reported |
 
@@ -408,9 +432,27 @@ Found by the two-language crawls (the listing back to December 7, 2023, and the 
   on handloom weavers, `…36`, is "Marketing Department" in English and "वस्त्रोद्योग विभाग" in Marathi); the Marathi
   labels are right. Textiles is option 36, Marketing 56. Their English names are listed under both departments,
   ambiguous on purpose, and register settles them by the code's last two digits: right whether or not the site fixes
-  its labels. The 45 GRs mahgetGR filed by the swapped labels were moved once (`make refile_by_code`; keys unchanged;
+  its labels. The new site (0.33) labels a Textiles GR "पणन विभाग" in Marathi too: the Marathi names are on both
+  departments as well, and the digits decide in either language. The 45 GRs mahgetGR filed by the swapped labels were moved once (`make refile_by_code`; keys unchanged;
   `moved_from_department`; their zips and archive.org items follow, `archiveinfos.metadata_stale`).
-* **Marathi wins.** If a GR's English and Marathi rows (the same page and place) name different departments, it is
+* **Ours kept** (0.33, December 27, 2026). The new site's data was moved from the old one, not always well: about 2%
+  of its titles are broken (a word moved from the start of the Marathi title to the end of the English one, after a
+  comma: "…hectares,0" and "ते 100" for "0 ते 100"), and many department names changed (notes dropped, "Public Works
+  Department (Till 23-June-2026)" now "Public Works Department"; Home and General Administration GRs of November 2026
+  "Till 23-June-2026"; Marathi names respelled). Downstream (mahSearch, the department repositories) reads these
+  fields, so a GR we hold keeps ours: its titles, department names, links, `department_code` and `listed_in`; a field
+  it lacks is taken; a difference is counted and written to the run's `differs.tsv`, never to the infos. A GR listed
+  once in a crawl under another department than ours is the GR we hold, not a second one (only two listings of a code
+  in one crawl, or a second GR we already hold under its suffixed key, make one); a new GR is filed by the new site's
+  names, all 55 in the depts files in both languages.
+* **The new site's longer codes** (0.33). For many GRs before 2014 (codes of 15 to 17 digits, and some longer; about
+  23,700 that are not 18 plain digits) the new site adds 4 or 5 digits to the code (`20110520105852001` is now
+  `2011052010585200119438`), and lists a code with dots without them. `known_key` (`lib/infos.py`): a key of more than
+  18 digits we do not hold is the GR we hold under its longest first digits (15 or more); a new GR's 18-digit code is
+  never matched so. `register` records the site's code as `unique_code_site`; `unique_code` and the key stay. Their
+  PDFs answer 404 at the new site's links as at the old ones (December 27).
+* **Marathi wins.** If a GR's English and Marathi rows (the same code; for a code listed twice in a language, the same
+  page and place too) name different departments, it is
   filed by the Marathi one, and the run's counts say so.
 * **One code, two GRs.** The site lists a few codes under two departments, or twice in one department with a tail added
   after the digits (`…8217` and `…8217.........`; dots, `…`, `-`). Each listing is a GR: the one we had (or, for a code
@@ -436,9 +478,10 @@ sooner, after `download_404_attempts` tries (3) of any kind: the site has no suc
 limit too.
 
 **A try,** at most one a GR a day, every try counted whatever its outcome:
-1. The pause (`pause_seconds`, §7.5: exactly 1 second since December 5); then the URL as listed (79 of the listing's
-   URLs end in dots, `<code>....pdf`), then, on a 404, the plain `<code>.pdf`. The one that answered is kept as
-   `url_fetched`.
+1. The pause (`pause_seconds`, §7.5: exactly 1 second since December 5) before each request; then the URL as listed,
+   then, on a 404 or a page that is not a file, the new site's `/gr/<record_key>/mr` and `/gr/<record_key>/en` (0.33:
+   the old site's `/Site/Upload/…/English/<code>.pdf` links lead to `/gr/<code>/en`, which GRs since December 24
+   lack; a link with dots leads to the listing page). The one that answered is kept as `url_fetched`.
 2. If that fails, **one more go** after a short pause (30 seconds). The two are one try: `attempts` goes up by one.
 3. **The file checked as it comes** (`lib/filecheck.py`; import.md 1.2 §I4a): its type from its first bytes, never
    from its name, then opened by type (a PDF with pypdfium2, and it must have a page): `pdf_check` is `valid`,
@@ -558,10 +601,10 @@ range request fetch a single PDF; `push_archive` does not use it yet.)
 
 ### 5.8 `snapshot` and `snapshot_compare`: the site, every six months
 
-Every six months a full crawl (`crawl_both`, then `crawl_dates`: the listing and the GR-date windows back to 1908,
-both languages) is made, not to download, but to check that the infos still say what the site says.
+Every six months a full crawl (`crawl_both`: since 0.33 the whole listing, back to 1874, both languages) is made, not
+to download, but to check that the infos still say what the site says.
 
-* **`make snapshot RUNS="import/crawl/<listing run> import/crawl/<dates run>"`** reads the runs' `rows.jsonl` and writes
+* **`make snapshot RUNS="import/crawl/<run> ..."`** reads the runs' `rows.jsonl` and writes
   `import/snapshots/<YYYY-MM-DD>.jsonl.gz`, a line a GR the site listed, sorted by `record_key`, in urlinfos' words
   (`title_en`/`_mr`, `department_listed_en`/`_mr`, `source_url_en`/`_mr`, `gr_date`, `unique_code` as the site writes
   it, `department_code` by our rules), with `listings`, `runs`, and `seen_utc` (the listing page's fetch, to the
@@ -585,7 +628,7 @@ one of `not_attempted`, `pending` (Wayback only), `success`, `failed`.
 
 | Kind | Written by | Its own fields |
 |---|---|---|
-| `urlinfos` | register | `unique_code`, `title`, `department_listed`, `department_code`, `listed_in`, `gr_date`, `source_url`, `first_seen_crawl_date`, `last_seen_crawl_date`, `first_seen_run`, `created_at_utc` (no `status`) |
+| `urlinfos` | register | `unique_code`, `title`, `department_listed`, `department_code`, `listed_in`, `gr_date`, `source_url`, `first_seen_crawl_date`, `last_seen_crawl_date`, `first_seen_run`, `created_at_utc` (no `status`); `unique_code_site` where the new site shows another code (0.33) |
 | `downloadinfos` | download | `http_status`, `size`, `sha1`, `pdf_check` (`valid`, `empty`, `corrupt`), `url_fetched`, `downloaded_at_utc`, `source` |
 | `pdfinfos` | pdfinfo | `page_count`, `word_count`, `pages_with_images`, `pages_with_large_images`, `fonts` (§6.1); no `attempts` |
 | `hfinfos` | hfinfo | `path` (the zip), `member`, `size`, `sha1`, `commit`, `pushed_at_utc`, `checked_at_utc` |
@@ -678,6 +721,9 @@ OCR. One record per PDF.
 * **Budgets:** `--budget`: no new record is started after it; each job's budget leaves 20 minutes for the commit.
 * **Every job ends by saving:** its infos committed and its artifact uploaded even when a step failed
   (`if: !cancelled()`: not when the run is cancelled).
+* **A crawl that fails fails the job** (0.33): `crawl` exits with 1 when it stops on an error or finds no table on
+  page 1; `make crawl` still runs `register` on the pages read, the rest of the day's list still runs, and the list
+  fails at the end. (December 25, 2026: the old crawl read 0 rows on the new site and the job showed green.)
 * **One run of a job at a time:** each job has its own concurrency group (§8.2), never cancelling a run in progress;
   a run that comes while one is going waits for it. The daily job does not run on Sunday, the weekly job's day.
 * **Small facts in git, large files in artifacts:** a job hands the next its results through committed infos (the

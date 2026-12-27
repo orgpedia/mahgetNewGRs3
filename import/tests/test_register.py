@@ -35,18 +35,20 @@ def test_new_known_and_undecided(tmp_path):
         assert not store.has(kind, "202612011200000001")
         assert store.get(kind, "202612011200000001")["status"] == "not_attempted"
     assert store.where["202612011200000002"][0] == "unknown"
-    # a later crawl: known, seen again, now listed under another department too
+    # a later crawl: known, seen again, now listed under another department's name: the same GR (the new site
+    # relabels departments), ours kept, the difference written to the run's differs.tsv
     later = tmp_path / "crawl" / "2026-12-05T1500-daily"
     later.mkdir()
     (later / "rows.jsonl").write_text(json.dumps(_row("202612011200000001", "Agriculture, Dairy Development, Animal Husbandry and Fisheries Department", "2026-12-01")) + "\n")
     assert register.latest_run(tmp_path / "crawl") == later
     counts = register.run(later, infos, Depts(CONFIG))
-    # listed under another department now: a GR of its own, the code plus that department's portal option (01)
-    assert counts["new, a second GR under a code (suffixed key)"] == 1
+    assert counts["known"] == 1 and counts["new"] == 0
+    assert counts["known, the site lists it under another department (ours kept)"] == 1
     store = InfoStore(infos).load()
-    other = store.get("urlinfos", "20261201120000000101")
-    assert other["department_code"] == "mahagri" and other["suffix_of"] == "202612011200000001"
-    assert store.get("urlinfos", "202612011200000001")["listed_in"] == ["mahagri2026"]
+    assert store.get("urlinfos", "20261201120000000101") is None
+    url = store.get("urlinfos", "202612011200000001")
+    assert url["listed_in"] == ["mahagri2026"] and url["department_listed"] == "Agriculture Department (Since 24-June-2026)"
+    assert "department_code\tmahagri2026\tmahagri" in (later / "differs.tsv").read_text(encoding="utf-8")
 
 
 def test_both_languages_joined(tmp_path):
@@ -95,7 +97,7 @@ def test_english_only_gr_gets_its_marathi_from_a_later_crawl(tmp_path):
     (later / "rows.jsonl").write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n")
     counts = register.run(later, infos, Depts(CONFIG))
     assert counts["known"] == 1 and counts["new"] == 0
-    assert counts["Marathi title, department and link recorded or updated"] == 1
+    assert counts["Marathi title, department or link recorded (we had none)"] == 1
     store = InfoStore(infos).load()
     url = store.get("urlinfos", key)
     assert url["title_mr"] == "मराठी शीर्षक" and url["source_url_mr"] == f"{mr}{key}.pdf"
@@ -193,3 +195,73 @@ def test_marathi_wins_and_site_dates_and_name_codes(tmp_path):
     assert known["record_date"] == "2026-12-01" and known["gr_date"] == "2026-11-30"  # the site's; ours kept
     assert "gr_date_site" not in known and store.where["201205154727041526"]
     assert store.get("urlinfos", "201205154727041526") is not None  # the name-code table's key, not a new one
+
+
+NEW = "https://gr.maharashtra.gov.in/gr/"
+
+
+def _new_row(code, dept, date, title, lang, en_link=True):
+    """A row of the new site: both listings give both links (the English one for most GRs before December 24, 2026)."""
+    return {"sn": "1", "department_listed": dept, "title": title, "unique_code": code, "gr_date": date,
+            "gr_date_listed": "", "size_kb": "100 KB", "source_url": f"{NEW}{code}/mr", "page": 1, "position": 0,
+            "pdf_mr": f"{NEW}{code}/mr", "pdf_en": f"{NEW}{code}/en" if en_link else "", "lang": lang,
+            "fetched_at_utc": "2026-12-27T10:00:00Z"}
+
+
+def test_a_new_gr_from_the_new_site(tmp_path):
+    code = "202612242250046946"
+    _write(tmp_path / "crawl" / "2026-12-27T1000-crawl", [
+        _new_row(code, "General Administration Department (after 23-June-2026)", "2026-12-24", "English title", "en", False),
+        _new_row(code, "सामान्य प्रशासन विभाग (२३ जून २०२६ नंतर)", "2026-12-24", "मराठी शीर्षक", "mr", False)])
+    counts = register.run(tmp_path / "crawl" / "2026-12-27T1000-crawl", tmp_path / "infos", Depts(CONFIG))
+    assert counts["new"] == 1 and counts["GRs seen in both languages"] == 1
+    assert not any(k.startswith("department not decided") for k in counts)
+    url = InfoStore(tmp_path / "infos").load().get("urlinfos", code)
+    assert url["department_code"] == "mahadmin" and url["title"] == "English title" and url["title_mr"] == "मराठी शीर्षक"
+    assert url["source_url"] == url["source_url_mr"] == f"{NEW}{code}/mr" and "source_url_en" not in url
+
+
+def test_a_known_gr_keeps_ours(tmp_path):
+    """December 27, 2026: the new site's titles and department names are not always right; ours stay, the
+    differences go to the run's differs.tsv; a field we lack is taken."""
+    en = "https://gr.maharashtra.gov.in/Site/Upload/Government%20Resolutions/English/"
+    code = "202608061326119826"
+    infos = tmp_path / "infos"
+    first = {**_row(code, "Water Conservation Department (Till 23-June-2026)", "2026-08-06"), "lang": "en",
+             "title": "Fund distribution for projects of 0 to 100 hectares"}
+    _write(tmp_path / "crawl" / "2026-12-07T1200-both", [first])
+    register.run(tmp_path / "crawl" / "2026-12-07T1200-both", infos, Depts(CONFIG))
+    run_dir = tmp_path / "crawl" / "2026-12-27T1000-crawl"
+    _write(run_dir, [
+        _new_row(code, "Water Conservation Department(Till 23-June-2026)", "2026-08-06",
+                 "Fund distribution for projects of 0 to 100 hectares,0", "en"),
+        _new_row(code, "जलसंधारण विभाग (२३ जून २०२६ पर्यंत)", "2026-08-06", "ते 100 हे. प्रकल्पांसाठी", "mr")])
+    counts = register.run(run_dir, infos, Depts(CONFIG))
+    url = InfoStore(infos).load().get("urlinfos", code)
+    assert url["title"] == url["title_en"] == "Fund distribution for projects of 0 to 100 hectares"
+    assert url["department_listed_en"] == "Water Conservation Department (Till 23-June-2026)"
+    assert url["source_url"] == url["source_url_en"] == f"{en}{code}.pdf"  # our links stay
+    assert url["title_mr"] == "ते 100 हे. प्रकल्पांसाठी" and url["source_url_mr"] == f"{NEW}{code}/mr"  # we had none
+    assert url["last_seen_utc"] == "2026-12-27T10:00:00Z"
+    assert counts["known, the site's title_en differs (ours kept)"] == 1
+    assert counts["known, the site's department_listed_en differs (ours kept)"] == 1
+    differs = (run_dir / "differs.tsv").read_text(encoding="utf-8")
+    assert "title_en\tFund distribution for projects of 0 to 100 hectares\tFund distribution for projects of 0 to 100 hectares,0" in differs
+
+
+def test_a_longer_code_is_the_gr_we_hold(tmp_path):
+    """The new site adds 4 or 5 digits to many older GRs' codes: such a code is the GR we hold, never a new one."""
+    infos = tmp_path / "infos"
+    ours = "20110520105852001"
+    _write(tmp_path / "crawl" / "2026-12-01T1200-crawl", [{**_row(ours, "Finance Department", "2011-03-01"), "lang": "en"}])
+    register.run(tmp_path / "crawl" / "2026-12-01T1200-crawl", infos, Depts(CONFIG))
+    run_dir = tmp_path / "crawl" / "2026-12-27T1000-crawl"
+    _write(run_dir, [_new_row(ours + "19438", "Finance Department", "2011-03-01", "A GR", "en"),
+                     _new_row(ours + "19438", "वित्त विभाग", "2011-03-01", "एक शासन निर्णय", "mr")])
+    counts = register.run(run_dir, infos, Depts(CONFIG))
+    assert counts["new"] == 0 and counts["known"] == 1
+    assert counts["known, the site shows another code for it (unique_code_site)"] == 1
+    store = InfoStore(infos).load()
+    url = store.get("urlinfos", ours)
+    assert url["unique_code"] == ours and url["unique_code_site"] == ours + "19438" and url["title_mr"] == "एक शासन निर्णय"
+    assert store.get("urlinfos", ours + "19438") is None
