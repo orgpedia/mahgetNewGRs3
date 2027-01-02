@@ -18,6 +18,7 @@ class Settings:
     layout: str = "zips"
     dataset: str = "Orgpedia/mahGRs"
     site: str = "https://gr.maharashtra.gov.in"
+    year_folders: dict[str, str] = field(default_factory=dict)  # {"2027": "mahgr2027"}: one folder for a year's GRs
     download_attempts: int = 10
     download_404_attempts: int = 3
     wayback_attempts: int = 5
@@ -48,6 +49,11 @@ class Settings:
     def attempts_404(self, override: int = 0) -> int:
         """The limit of download tries for a GR the site last answered 404: MAX_ATTEMPTS for this run if given."""
         return override or min(self.download_404_attempts, self.download_attempts)
+
+    def folder_for(self, dept: str, year: str) -> str:
+        """Where a new GR is filed: its year's one folder (``year_folders``) if it has one, else its department's.
+        A GR whose department is not known waits under ``unknown`` whatever its year."""
+        return dept if dept == "unknown" else self.year_folders.get(str(year), dept)
 
     def is_legacy_font(self, font_name: str) -> bool:
         name = font_name.split("+", 1)[1] if "+" in font_name[:8] else font_name

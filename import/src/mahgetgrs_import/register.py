@@ -46,6 +46,7 @@ import yaml
 
 from mahgetgrs_import.lib.depts import Depts, normalize_name
 from mahgetgrs_import.lib.infos import UNKNOWN, InfoStore, known_key, make_record_key, now_utc, partition_year
+from mahgetgrs_import.lib.settings import Settings, load_settings
 
 
 def latest_run(crawl_root: Path) -> Path:
@@ -223,9 +224,10 @@ def assign_keys(rows: list[dict], store: InfoStore, depts: Depts, dept: list[str
             for r, b, d in zip(rows, base, dept)]
 
 
-def run(run_dir: Path, infos_root: Path, depts: Depts) -> Counter:
+def run(run_dir: Path, infos_root: Path, depts: Depts, settings: Settings | None = None) -> Counter:
     run_name = run_dir.name
     crawl_date = run_name[:10]
+    settings = settings or load_settings(depts.config_dir)
     store = InfoStore(infos_root).load(kinds=("urlinfos",))
     rows = [json.loads(line) for line in (run_dir / "rows.jsonl").read_text(encoding="utf-8").splitlines() if line]
     rows.sort(key=lambda r: (r.get("lang") or listing_language(r)) != "en")  # English first; stable otherwise
@@ -302,14 +304,19 @@ def run(run_dir: Path, infos_root: Path, depts: Depts) -> Counter:
             "last_seen_utc": row.get("fetched_at_utc") or crawl_date, "first_seen_run": run_name,
             "created_at_utc": ts, "updated_at_utc": ts,
         }
+        folder = settings.folder_for(dept, year)
+        if folder != dept:
+            url["filed_under"] = folder
         if key != plain:
             url.update(suffix_of=plain, key_suffix=key[len(plain):])
             counts["new, a second GR under a code (suffixed key)"] += 1
         add_language(url, lang, row["title"], listed, links)
-        store.put("urlinfos", url, dept, year)
+        store.put("urlinfos", url, folder, year)
         counts["new"] += 1
         counted.add(key)
         counts[f"new {dept}"] += 1
+        if folder != dept:
+            counts[f"new, filed under {folder}"] += 1
     if keys_by_lang["en"] and keys_by_lang["mr"]:
         counts["GRs seen in both languages"] = len(keys_by_lang["en"] & keys_by_lang["mr"])
         counts["GRs seen in English only"] = len(keys_by_lang["en"] - keys_by_lang["mr"])

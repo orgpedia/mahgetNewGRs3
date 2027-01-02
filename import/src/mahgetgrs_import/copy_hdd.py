@@ -13,7 +13,7 @@ from collections import Counter
 from pathlib import Path
 
 from mahgetgrs_import.lib.hashes import sha1_b32_bytes
-from mahgetgrs_import.lib.infos import InfoStore, partition_month
+from mahgetgrs_import.lib.infos import folder_of, InfoStore, partition_month
 from mahgetgrs_import.lib.progress import Progress
 
 DEFAULT_HDD = Path("/Volumes/4TB/orgpedia/LFS/mahGRs")
@@ -27,7 +27,7 @@ def run(infos_root: Path, pdfs_root: Path, hdd: Path, dry_run: bool = False) -> 
     for key, url in store.rows["urlinfos"].items():
         if not url.get("record_date"):
             continue
-        rel = Path(url["department_code"]) / partition_month(url["record_date"]) / f"{key}.pdf"
+        rel = Path(folder_of(url)) / partition_month(url["record_date"]) / f"{key}.pdf"
         src = pdfs_root / rel
         if not src.exists():
             continue

@@ -34,7 +34,7 @@ from mahgetgrs_import.lib.depts import Depts
 from mahgetgrs_import.lib.env import ia_keys
 from mahgetgrs_import.lib.progress import Progress
 from mahgetgrs_import.lib.hashes import B32_SHA1_RE
-from mahgetgrs_import.lib.infos import UNKNOWN, InfoStore, now_utc, on_hf, partition_month
+from mahgetgrs_import.lib.infos import folder_of, UNKNOWN, InfoStore, now_utc, on_hf, partition_month
 
 PREFIX = "in.gov.maharashtra.gr."
 SAFE_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -78,7 +78,7 @@ def build_metadata(url: dict, dl: dict, wb: dict, identifier: str, collection: s
 
 def file_for(key: str, url: dict, store: InfoStore, pdfs_root: Path, lfs_root: Path) -> tuple[Path | None, str]:
     """The GR's file to upload: (path, which). Here, or a member of a month zip in LFS/."""
-    folder = pdfs_root / url["department_code"] / partition_month(url["record_date"])
+    folder = pdfs_root / folder_of(url) / partition_month(url["record_date"])
     if (folder / f"{key}.pdf").exists():  # never the .invalid.pdf: archive.org takes no empty or corrupt PDF
         return folder / f"{key}.pdf", "here"
     # The zips hold only good PDFs: an empty or corrupt one (to_remove, or pdf_check not valid) is never fetched.

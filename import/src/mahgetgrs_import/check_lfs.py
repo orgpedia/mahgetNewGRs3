@@ -23,7 +23,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from mahgetgrs_import.lib.hashes import sha1_b32_bytes
-from mahgetgrs_import.lib.infos import InfoStore, on_hf
+from mahgetgrs_import.lib.infos import folder_of, InfoStore, on_hf
 from mahgetgrs_import.lib.progress import Progress
 from mahgetgrs_import.lib.zips import members
 
@@ -111,8 +111,8 @@ def run(infos_root: Path, lfs_root: Path, report_path: Path, hashes: bool = True
         if dl.get("pdf_check") in ("empty", "corrupt"):
             problems["an empty or corrupt PDF in a zip"].append(f"{key} {path}")
         url = store.get("urlinfos", key)
-        if url and f"pdfs/{url['department_code']}/" not in path:
-            problems["in another department's zip than its own"].append(f"{key} {url['department_code']} {path}")
+        if url and f"pdfs/{folder_of(url)}/" not in path:
+            problems["in another department's zip than its own"].append(f"{key} {folder_of(url)} {path}")
         if status == "packed":
             dept = path.split("/")[1]
             for item in (path, f"pdfs/{dept}/{dept}_files.txt", f"pdfs/{dept}/{dept}_index.tsv"):

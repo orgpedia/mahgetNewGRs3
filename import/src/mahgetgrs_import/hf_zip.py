@@ -23,7 +23,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from mahgetgrs_import.lib.hashes import sha1_b32_bytes
-from mahgetgrs_import.lib.infos import InfoStore, now_utc, on_hf, partition_month
+from mahgetgrs_import.lib.infos import folder_of, InfoStore, now_utc, on_hf, partition_month
 from mahgetgrs_import.lib.progress import Progress
 from mahgetgrs_import.lib.zips import members, write_stored
 
@@ -51,7 +51,7 @@ def plan(store: InfoStore, pdfs_root: Path) -> tuple[dict[str, dict], Counter]:
         dl, hf = store.get("downloadinfos", key), store.get("hfinfos", key)
         if not url.get("record_date") or hf is None:
             continue
-        dept, month = url["department_code"], partition_month(url["record_date"])
+        dept, month = folder_of(url), partition_month(url["record_date"])
         target, member = f"pdfs/{dept}/{month}.zip", f"{key}.pdf"
         here = pdfs_root / dept / month / member
         if hf.get("status") == "packed" and hf.get("path") == target:

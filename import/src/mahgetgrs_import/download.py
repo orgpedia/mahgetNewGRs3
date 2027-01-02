@@ -27,7 +27,7 @@ from pathlib import Path
 
 from mahgetgrs_import.lib.filecheck import check as check_file
 from mahgetgrs_import.lib.hashes import sha1_b32_bytes
-from mahgetgrs_import.lib.infos import InfoStore, is_record_key, now_utc, on_hf, partition_month
+from mahgetgrs_import.lib.infos import folder_of, InfoStore, is_record_key, now_utc, on_hf, partition_month
 from mahgetgrs_import.lib.settings import Settings
 
 USER_AGENT = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
@@ -99,7 +99,7 @@ def pdf_path(pdfs_root: Path, url: dict, key: str, ext: str = "pdf") -> Path:
     """Always ``<record_key>.<ext>``, whatever the URL's name holds (dots, '…', spaces, Devanagari)."""
     if not is_record_key(key):
         raise ValueError(f"record_key {key!r} is not all digits")
-    return pdfs_root / url["department_code"] / partition_month(url["record_date"]) / f"{key}.{ext}"
+    return pdfs_root / folder_of(url) / partition_month(url["record_date"]) / f"{key}.{ext}"
 
 
 def no_such_file(dl: dict) -> bool:

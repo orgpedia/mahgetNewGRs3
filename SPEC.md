@@ -1,6 +1,6 @@
 # mahgetNewGRs3: the Maharashtra GR crawler
 
-**Version:** 0.33 (December 27, 2026). Every program built; the jobs (§8) run, started by hand since December 17
+**Version:** 0.34 (January 2, 2027: the GRs dated 2027 kept together under `mahgr2027`, §5.2). 0.33 (December 27, 2026). Every program built; the jobs (§8) run, started by hand since December 17
 (§8.1); the stages in §10.
 0.33: **the new GR site.** About December 24, 2026 the portal became https://gr.maharashtra.gov.in/gr (the old listing
 URL sends there): a plain page of 10 GRs, paged by `/gr?page=N`, every GR in one listing back to 1874 (181,218 on
@@ -435,6 +435,13 @@ Found by the two-language crawls (the listing back to December 7, 2023, and the 
   its labels. The new site (0.33) labels a Textiles GR "पणन विभाग" in Marathi too: the Marathi names are on both
   departments as well, and the digits decide in either language. The 45 GRs mahgetGR filed by the swapped labels were moved once (`make refile_by_code`; keys unchanged;
   `moved_from_department`; their zips and archive.org items follow, `archiveinfos.metadata_stale`).
+  Since December 24, 2026 the two endings are exchanged (Textiles 56, Marketing 36, by the GRs' own headings):
+  `code_ending_since` in depts-new.yml. The GRs filed wrongly between then and January 2 are not moved by this.
+* **A year kept together** (0.34). settings.yml's `year_folders: {"2027": mahgr2027}`: a new GR whose `record_date` is in
+  the year has its infos (all six kinds), PDF and month zip under that folder, whatever its department:
+  `infos/mahgr2027/<kind>/2027.jsonl`, `pdfs/mahgr2027/<YYYY-MM>.zip`. `department_code` stays its own department,
+  `filed_under` is the folder. archive.org's item and its department are as before. A GR we already hold stays where it
+  is; one dated 2026 but found in 2027 goes to its department; one of no known department waits under `unknown`.
 * **Ours kept** (0.33, December 27, 2026). The new site's data was moved from the old one, not always well: about 2%
   of its titles are broken (a word moved from the start of the Marathi title to the end of the English one, after a
   comma: "…hectares,0" and "ते 100" for "0 ते 100"), and many department names changed (notes dropped, "Public Works

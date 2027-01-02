@@ -15,7 +15,7 @@ from pathlib import Path
 from mahgetgrs_import.lib.depts import Depts
 import re
 
-from mahgetgrs_import.lib.infos import STATUS_KINDS, STATUSES, UNKNOWN, InfoStore, is_record_key, on_hf, partition_month, \
+from mahgetgrs_import.lib.infos import folder_of, STATUS_KINDS, STATUSES, UNKNOWN, InfoStore, is_record_key, on_hf, partition_month, \
     partition_year
 from mahgetgrs_import.onetime.import_mah2024 import pdf_path
 
@@ -38,12 +38,12 @@ def where_is_pdf(store: InfoStore, key: str, pdfs_root: Path) -> str:
         return "on_hf"
     url = store.get("urlinfos", key)
     if store.get("downloadinfos", key)["status"] == "success" and \
-            pdf_path(pdfs_root, url["department_code"], url["record_date"], key).exists():
+            pdf_path(pdfs_root, folder_of(url), url["record_date"], key).exists():
         return "here"
     return "missing"
 
 
-def run(infos_root: Path, pdfs_root: Path, depts: Depts, since: str) -> tuple[list[str], str]:
+def run(infos_root: Path, pdfs_root: Path, depts: Depts, since: str, year_folders: tuple[str, ...] = ()) -> tuple[list[str], str]:
     store = InfoStore(infos_root).load(strict=False)
     problems: list[str] = []
     keys = store.keys()
@@ -64,7 +64,7 @@ def run(infos_root: Path, pdfs_root: Path, depts: Depts, since: str) -> tuple[li
         bad = Counter(r.get("status") for r in store.rows[kind].values() if r.get("status") not in STATUSES)
         if bad:
             problems.append(f"{kind}: unknown statuses {dict(bad)}")
-    unknown_codes = Counter(store.where[k][0] for k in keys if store.where[k][0] not in depts.entries)
+    unknown_codes = Counter(store.where[k][0] for k in keys if store.where[k][0] not in {*depts.entries, *year_folders})
     if unknown_codes:
         problems.append(f"GRs under no known department: {dict(unknown_codes)}")
     not_digits = [k for k in keys if not is_record_key(k)]

@@ -17,6 +17,7 @@ from pathlib import Path
 
 from mahgetgrs_import.lib.depts import Depts
 from mahgetgrs_import.lib.infos import UNKNOWN, InfoStore, now_utc, partition_month
+from mahgetgrs_import.lib.settings import load_settings
 from mahgetgrs_import.register import add_language
 
 QUIET_SECONDS = 120
@@ -35,6 +36,7 @@ def run(infos_root: Path, pdfs_root: Path, config_dir: Path, dry_run: bool = Fal
         raise SystemExit(f"refile_unknown: {len(busy)} files under unknown/ written in the last {QUIET_SECONDS} s "
                          f"(e.g. {busy[0]}): is download or pdfinfo still running? Wait, or --force")
     depts = Depts(config_dir)
+    settings = load_settings(config_dir)
     store = InfoStore(infos_root).load()
     keys = [k for k, (dept, _) in store.where.items() if dept == UNKNOWN]
     counts: Counter = Counter({"found under unknown (before)": len(keys)})
@@ -53,14 +55,17 @@ def run(infos_root: Path, pdfs_root: Path, config_dir: Path, dry_run: bool = Fal
         url["listed_in"] = [code if d == UNKNOWN else d for d in url.get("listed_in", [])] or [code]
         url["updated_at_utc"] = ts
         store.put("urlinfos", url)
-        store.move(key, code)
+        folder = settings.folder_for(code, store.where[key][1])
+        if folder != code:
+            url["filed_under"] = folder
+        store.move(key, folder)
         counts["moved"] += 1
         counts[f"to {code}"] += 1
         month = partition_month(url["gr_date"])
         for name in (f"{key}.pdf", f"{key}.invalid.pdf"):
             src = pdfs_root / UNKNOWN / month / name
             if src.exists():
-                dst = pdfs_root / code / month / name
+                dst = pdfs_root / folder / month / name
                 if dst.exists():
                     counts["PDF already in the department's folder (left in unknown/)"] += 1
                     continue

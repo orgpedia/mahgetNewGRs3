@@ -7,6 +7,10 @@ domains: depts.yml       # with depts-new.yml, the 20 departments of June 24, 20
 # Very many PDFs (184,000): the dataset keeps them in month zips with a files list and a byte index (§I7c).
 layout: zips
 dataset: Orgpedia/mahGRs
+# A year's GRs kept together in one folder, whatever their department: a new GR whose record_date (the listing's Date)
+# is in the year goes to this folder (its infos, PDF and zip), with its own department in department_code and the
+# folder in filed_under. A GR we already hold stays where it is; one of no known department waits under unknown.
+year_folders: {"2027": mahgr2027}
 
 # --- The publisher ---------------------------------------------------------------------------------------------
 publisher:

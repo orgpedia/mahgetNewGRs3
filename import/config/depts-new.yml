@@ -58,6 +58,7 @@ mahmkt2026:
   # names are now on both departments as well, and the code's digits decide in either language.
   names_listed: ["पणन विभाग (२४ जून २०२६ पासून)", "Marketing Department", "Marketing Department (Since 24-June-2026)", "Marketing Department (From 24-June-2026)", "Textiles Department", "Textiles Department (Since 24-June-2026)", "Textiles Department (From 24-June-2026)", "वस्त्रोद्योग विभाग (२४ जून २०२६ पासून)"]
   form_option: "56"
+  code_ending_since: {"2026-12-24": "36"}  # the new site: Textiles' codes end in 56, Marketing's in 36 (the GRs' own headings)
   portal_from: "2026-06-24"
   split_from: mahcoop
   masthead:
@@ -69,6 +70,7 @@ mahtex2026:
   name_en: Textiles Department
   names_listed: ["वस्त्रोद्योग विभाग (२४ जून २०२६ पासून)", "Marketing Department", "Marketing Department (Since 24-June-2026)", "Marketing Department (From 24-June-2026)", "Textiles Department", "Textiles Department (Since 24-June-2026)", "Textiles Department (From 24-June-2026)", "पणन विभाग (२४ जून २०२६ पासून)"]  # see mahmkt2026
   form_option: "36"
+  code_ending_since: {"2026-12-24": "56"}  # the new site: Textiles' codes end in 56, Marketing's in 36 (the GRs' own headings)
   portal_from: "2026-06-24"
   split_from: mahcoop
   masthead:

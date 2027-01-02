@@ -288,7 +288,8 @@ def main(argv: list[str] | None = None) -> int:
         _print_counts("to_import_1_2", to_import_1_2.run(infos, pdfs))
     elif args.program == "check":
         from mahgetgrs_import import check
-        problems, report = check.run(infos, pdfs, depts, args.since)
+        problems, report = check.run(infos, pdfs, depts, args.since,
+                                     tuple(load_settings(args.config).year_folders.values()))
         path = args.report or Path("import/logs") / f"check-{datetime.now(timezone.utc):%Y-%m-%dT%H%M}.md"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(report + "\n", encoding="utf-8")

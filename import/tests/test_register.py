@@ -265,3 +265,36 @@ def test_a_longer_code_is_the_gr_we_hold(tmp_path):
     url = store.get("urlinfos", ours)
     assert url["unique_code"] == ours and url["unique_code_site"] == ours + "19438" and url["title_mr"] == "एक शासन निर्णय"
     assert store.get("urlinfos", ours + "19438") is None
+
+
+def test_2027_grs_go_to_one_folder(tmp_path):
+    """settings.yml year_folders: by the listing's date, the department kept; 2026 and unknown departments as before."""
+    from mahgetgrs_import.download import pdf_path
+    from mahgetgrs_import.lib.infos import folder_of
+    infos = tmp_path / "infos"
+    _write(tmp_path / "crawl" / "2027-01-02T1000-crawl", [
+        _row("202701011530105102", "Agriculture, Dairy Development, Animal Husbandry and Fisheries Department", "2027-01-01"),
+        _row("202612311530105102", "General Administration Department", "2026-12-31"),
+        _row("202701011530105203", "No Such Department", "2027-01-01")])
+    run = tmp_path / "crawl" / "2027-01-02T1000-crawl"
+    counts = register.run(run, infos, Depts(CONFIG))
+    assert counts["new, filed under mahgr2027"] == 1
+    store = InfoStore(infos).load()
+    one, old, lost = (store.get("urlinfos", k) for k in ("202701011530105102", "202612311530105102", "202701011530105203"))
+    assert store.where["202701011530105102"] == ("mahgr2027", "2027")
+    assert (one["department_code"], folder_of(one)) == ("mahagri", "mahgr2027")
+    assert pdf_path(tmp_path, one, one["record_key"]).parent == tmp_path / "mahgr2027" / "2027-01"
+    assert store.where["202612311530105102"] == ("mahadmin", "2026") and "filed_under" not in old
+    assert store.where["202701011530105203"] == ("unknown", "2027") and "filed_under" not in lost
+    again = register.run(run, infos, Depts(CONFIG))  # the same run again: nothing new, nothing moved
+    assert again["new"] == 0
+
+
+def test_marketing_and_textiles_codes_exchanged_since_the_new_site(tmp_path):
+    rows = [{**_row("202612281720088136", "Marketing Department (From 24-June-2026)", "2026-12-28"), "lang": "en"},
+            {**_row("202612241714585256", "Textiles Department (From 24-June-2026)", "2026-12-24"), "lang": "en"},
+            {**_row("202612231224458436", "Marketing Department (From 24-June-2026)", "2026-12-23"), "lang": "en"}]
+    _write(tmp_path / "crawl" / "2026-12-29T1200-crawl", rows)
+    register.run(tmp_path / "crawl" / "2026-12-29T1200-crawl", tmp_path / "infos", Depts(CONFIG))
+    store = InfoStore(tmp_path / "infos").load()
+    assert [store.get("urlinfos", r["unique_code"])["department_code"] for r in rows] == ["mahmkt2026", "mahtex2026", "mahtex2026"]

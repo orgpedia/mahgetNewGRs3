@@ -19,7 +19,7 @@ from pathlib import Path
 import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
-from mahgetgrs_import.lib.infos import InfoStore, now_utc, on_hf, partition_month
+from mahgetgrs_import.lib.infos import folder_of, InfoStore, now_utc, on_hf, partition_month
 
 SAVE_EVERY = 50
 PROGRESS_EVERY = 500
@@ -162,7 +162,7 @@ def measure(source: Path | bytes) -> dict:
 # -- the program
 
 def pdf_path(pdfs_root: Path, url: dict, key: str) -> Path:
-    return pdfs_root / url["department_code"] / partition_month(url["record_date"]) / f"{key}.pdf"
+    return pdfs_root / folder_of(url) / partition_month(url["record_date"]) / f"{key}.pdf"
 
 
 def needs_measuring(pdf: dict | None, dl: dict) -> bool:

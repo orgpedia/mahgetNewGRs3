@@ -31,6 +31,12 @@ ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 RECORD_KEY_RE = re.compile(r"^\d+$")
 
 
+def folder_of(url: dict) -> str:
+    """The folder a GR's infos, PDF and zip are in: its ``filed_under`` (settings.yml ``year_folders``), else its
+    department's. ``department_code`` is always its department."""
+    return url.get("filed_under") or url["department_code"]
+
+
 def now_utc() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
